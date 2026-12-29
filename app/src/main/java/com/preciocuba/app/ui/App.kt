@@ -1,6 +1,7 @@
 package com.preciocuba.app.ui
 
 import android.widget.Toast
+import com.preciocuba.app.BuildConfig
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,9 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import com.preciocuba.app.data.ActualizacionInfo
+import com.preciocuba.app.data.Actualizador
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.ui.screens.AcercaScreen
+import com.preciocuba.app.ui.screens.ActualizacionScreen
 import com.preciocuba.app.ui.screens.ConfigScreen
 import com.preciocuba.app.ui.screens.DetalleScreen
 import com.preciocuba.app.ui.screens.AyudaScreen
@@ -37,6 +42,8 @@ import com.preciocuba.app.ui.screens.PerfilScreen
 import com.preciocuba.app.ui.screens.RutaScreen
 import com.preciocuba.app.ui.screens.ReportScreen
 import com.preciocuba.app.ui.screens.SearchScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Secciones de la barra inferior. */
 enum class Tab(val titulo: String, val icono: ImageVector) {
@@ -55,6 +62,15 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
     var pantalla by remember { mutableStateOf<String?>(null) }
     var reportePrevio by remember { mutableStateOf<PuntoPrecio?>(null) }
     var rutaPunto by remember { mutableStateOf<PuntoPrecio?>(null) }
+    var actualizacion by remember { mutableStateOf<ActualizacionInfo?>(null) }
+
+    // Detecta automaticamente si hay una version nueva publicada en GitHub.
+    LaunchedEffect(Unit) {
+        val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
+        if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
+            actualizacion = info
+        }
+    }
 
     fun toast(mensaje: String) {
         Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
@@ -94,6 +110,10 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                         punto = rutaPunto!!,
                         onBack = { rutaPunto = null }
                     )
+                    pantalla == "actualizacion" && actualizacion != null -> ActualizacionScreen(
+                        info = actualizacion!!,
+                        onBack = { pantalla = null }
+                    )
                     pantalla == "ayuda" -> AyudaScreen(onBack = { pantalla = null })
                     pantalla == "config" -> ConfigScreen(
                         repo = repo,
@@ -106,7 +126,12 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                     )
                     pantalla == "acerca" -> AcercaScreen(onBack = { pantalla = null })
                     else -> when (tab) {
-                        Tab.Mapa -> MapScreen(repo, onPuntoClick = { puntoDetalle = it })
+                        Tab.Mapa -> MapScreen(
+                            repo = repo,
+                            onPuntoClick = { puntoDetalle = it },
+                            actualizacion = actualizacion,
+                            onActualizar = { pantalla = "actualizacion" }
+                        )
                         Tab.Buscar -> SearchScreen(repo, onPuntoClick = { puntoDetalle = it })
                         Tab.Reportar -> ReportScreen(
                             repo = repo,

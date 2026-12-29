@@ -308,7 +308,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.1 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.2 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

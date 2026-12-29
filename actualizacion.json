@@ -1,0 +1,6 @@
+{
+  "versionName": "1.2",
+  "versionCode": 3,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.2.apk",
+  "notas": "Detecta actualizaciones desde GitHub automáticamente\nDescarga la APK con barra de progreso bonita\nMuestra las mejoras de cada versión mientras descarga\nInstala con un solo toque desde la app\nMejora la geolocalización y el selector de productos"
+}

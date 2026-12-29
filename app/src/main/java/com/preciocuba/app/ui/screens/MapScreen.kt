@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.preciocuba.app.R
 import com.preciocuba.app.data.Frescura
+import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.frescuraDe
@@ -60,7 +61,12 @@ private data class GrupoMapa(val centro: GeoPoint, val puntos: List<PuntoPrecio>
  * con el contador de precios dentro del circulo.
  */
 @Composable
-fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
+fun MapScreen(
+    repo: PrecioRepository,
+    onPuntoClick: (PuntoPrecio) -> Unit,
+    actualizacion: ActualizacionInfo? = null,
+    onActualizar: () -> Unit = {}
+) {
     val context = LocalContext.current
     var productoFiltro by remember { mutableStateOf<String?>(null) }
     var distanciaMax by remember { mutableStateOf<Double?>(null) }
@@ -102,6 +108,9 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         HeaderMarca("Mapa de precios", "El más barato cerca de ti")
+        if (actualizacion != null) {
+            ActualizacionBanner(actualizacion!!, onActualizar)
+        }
         LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             item {
                 FilterChip(

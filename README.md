@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.1.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.2.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,27 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.2
+
+- **Actualizaciones automáticas desde GitHub**: al abrir la app detecta si hay una versión
+  nueva publicada (manifest `actualizacion.json`) y muestra un banner en el mapa.
+- **Un solo toque**: toca "Actualizar" y la APK se descarga sola con **barra de progreso
+  degradada** y el **listado de mejoras** de la versión mientras descarga.
+- Al terminar la descarga se abre **el instalador de Android** automáticamente (este pide
+  tu confirmación final; no se puede omitir por seguridad del sistema).
+- 2 tests nuevos para el manifest de actualizaciones (9 tests en total).
+
+## Sistema de actualizaciones (publicar una versión nueva)
+
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
+2. Compila: `./gradlew assembleRelease` y copia el APK a `apk/PrecioCuba-X.apk`.
+3. Actualiza `actualizacion.json` con el nuevo `versionCode`, `versionName`, `apkUrl` y
+   `notas` (mejoras de la versión).
+4. Commit y push: la app detectará la versión nueva en el siguiente arranque.
+
+Manifest leído por la app: `URL_MANIFEST` en `data/Actualizacion.kt`
+(cámbialo a la rama `main` después de fusionar el PR).
 
 ## Novedades v1.1
 
@@ -107,14 +128,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.1.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.2.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.1)
+- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.2)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil
