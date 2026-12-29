@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en la sección **Releases** de este repositorio, release `v1.0.0`, asset `PrecioCuba-1.0.apk`. También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.0.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -69,9 +69,9 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 
 ## Cómo obtener la APK ya compilada
 
-1. Abre la sección **Releases** del repositorio en GitHub.
-2. Descarga el asset **PrecioCuba-1.0.apk** del release **v1.0.0**.
-3. Transfiérela a tu teléfono y ábrela para instalar (activa "orígenes desconocidos" si Android lo solicita).
+1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.0.apk`** y pulsa el botón **Download** de GitHub.
+3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
