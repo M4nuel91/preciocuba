@@ -50,6 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.preciocuba.app.R
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Frescura
+import com.preciocuba.app.data.Producto
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.UbicacionesCuba
@@ -59,6 +60,7 @@ import com.preciocuba.app.data.horaRelativa
 import com.preciocuba.app.ui.components.BotonMiUbicacion
 import com.preciocuba.app.ui.components.HeaderMarca
 import com.preciocuba.app.ui.components.SelectField
+import com.preciocuba.app.ui.components.colorCategoria
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -119,6 +121,15 @@ fun MapScreen(
     val masBarato = if (productoFiltro != null) puntosFiltrados.minByOrNull { it.precio } else null
     val masCercano = puntosFiltrados.minByOrNull {
         distanciaEnMetros(referenciaEfectiva, GeoPoint(it.latitud, it.longitud))
+    }
+
+    // Al filtrar por producto, centra el mapa en ti (si ya te ubicaste) o en
+    // el punto mas barato de ese producto, para ver los precios cercanos.
+    LaunchedEffect(productoFiltro) {
+        if (productoFiltro != null) {
+            val destino = miUbicacion ?: masBarato?.let { GeoPoint(it.latitud, it.longitud) }
+            if (destino != null) centroMapa = destino
+        }
     }
 
     // Clustering segun el zoom: celdas geograficas mas grandes al alejar.
@@ -275,16 +286,21 @@ fun MapScreen(
                                     val p = grupo.puntos.first()
                                     val esMasBarato = masBarato?.id == p.id
                                     val fresca = frescuraDe(p.timestamp) == Frescura.FRESCA
-                                    marker.setIcon(
-                                        context.getDrawable(
-                                            when {
-                                                p.id == destacarPuntoId -> R.drawable.ic_pin_destacado
-                                                esMasBarato -> R.drawable.ic_pin_cheap
-                                                fresca -> R.drawable.ic_pin_normal
-                                                else -> R.drawable.ic_pin_stale
-                                            }
+                                    if (p.id == destacarPuntoId) {
+                                        marker.setIcon(context.getDrawable(R.drawable.ic_pin_destacado))
+                                    } else {
+                                        marker.setIcon(
+                                            productIcon(
+                                                context,
+                                                repo.productoPorId(p.productoId),
+                                                when {
+                                                    !fresca -> "gris"
+                                                    esMasBarato -> "verde"
+                                                    else -> "color"
+                                                }
+                                            )
                                         )
-                                    )
+                                    }
                                     marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                                     marker.title =
                                         "${repo.productoPorId(p.productoId).nombre}: " +
@@ -454,6 +470,32 @@ private fun clusterIcon(context: Context, cantidad: Int): BitmapDrawable {
     paint.textAlign = Paint.Align.CENTER
     paint.isFakeBoldText = true
     canvas.drawText(cantidad.toString(), 60f, 60f + paint.textSize / 3, paint)
+    return BitmapDrawable(context.resources, bitmap)
+}
+
+/** Icono de marcador por producto: circulo con color de categoria e inicial. */
+private fun productIcon(context: Context, producto: Producto, estado: String): BitmapDrawable {
+    val tamano = 96
+    val bitmap = Bitmap.createBitmap(tamano, tamano, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.style = Paint.Style.FILL
+    paint.color = when (estado) {
+        "gris" -> android.graphics.Color.parseColor("#FF79746C")
+        "verde" -> android.graphics.Color.parseColor("#FF1B5E20")
+        else -> {
+            val c = colorCategoria(producto.categoria)
+            android.graphics.Color.rgb(
+                (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()
+            )
+        }
+    }
+    canvas.drawCircle(48f, 48f, 44f, paint)
+    paint.color = android.graphics.Color.WHITE
+    paint.textSize = 44f
+    paint.textAlign = Paint.Align.CENTER
+    paint.isFakeBoldText = true
+    canvas.drawText(producto.nombre.take(1).uppercase(), 48f, 48f + paint.textSize / 3, paint)
     return BitmapDrawable(context.resources, bitmap)
 }
 

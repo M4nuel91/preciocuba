@@ -1,6 +1,6 @@
 {
-  "versionName": "1.6",
-  "versionCode": 7,
-  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.6.apk",
-  "notas": "Precio en USD con conversion a CUP a la tasa de la calle\nIcono de navegacion para tu ubicacion en el mapa\nProductos con espacio y filtros mas limpios\nInterfaz mas premium: barra inferior con acento ambar"
+  "versionName": "1.7",
+  "versionCode": 8,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.7.apk",
+  "notas": "Icono de la app rediseñado para que se note el cambio al actualizar\nRuta en mapa cuadrado con el cálculo visible arriba\nSi no hay ruta por carreteras, muestra la distancia en línea recta\nIconos por producto en el mapa y centrado en ti al filtrar"
 }
