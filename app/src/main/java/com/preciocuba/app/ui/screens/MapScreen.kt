@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.location.Location
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,13 +19,22 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,30 +70,38 @@ import kotlin.math.floor
 private data class GrupoMapa(val centro: GeoPoint, val puntos: List<PuntoPrecio>)
 
 /**
- * Mapa interactivo en un cuadrado con bordes redondeados: el zoom se hace DENTRO
- * del cuadrado (pellizco o botones +/- propios), sin controles nativos que
- * distorsionen la vista. Filtra por producto, provincia, municipio, distancia y
- * precio; el centro del mapa sigue la provincia/municipio elegida.
+ * Mapa en cuadrado con filtros limpios en un dialogo. El zoom ocurre DENTRO del
+ * cuadrado. Tu ubicacion aparece con un punto azul y los puntos buscados desde
+ * la pestaña Buscar se resaltan con una estrella ambar.
  */
 @Composable
 fun MapScreen(
     repo: PrecioRepository,
     onPuntoClick: (PuntoPrecio) -> Unit,
     actualizacion: ActualizacionInfo? = null,
-    onActualizar: () -> Unit = {}
+    onActualizar: () -> Unit = {},
+    productoFiltro: String? = null,
+    onProductoFiltroChange: (String?) -> Unit = {},
+    centroSolicitado: GeoPoint? = null,
+    destacarPuntoId: String? = null
 ) {
     val context = LocalContext.current
-    var productoFiltro by remember { mutableStateOf<String?>(null) }
     var provinciaFiltro by remember { mutableStateOf<String?>(null) }
     var municipioFiltro by remember { mutableStateOf<String?>(null) }
     var distanciaMax by remember { mutableStateOf<Double?>(null) }
     var precioMax by remember { mutableStateOf<Double?>(null) }
+    var mostrarFiltros by remember { mutableStateOf(false) }
+    var miUbicacion by remember { mutableStateOf<GeoPoint?>(null) }
     var zoom by remember { mutableFloatStateOf(15f) }
     var centroMapa by remember { mutableStateOf(GeoPoint(23.1136, -82.3666)) }
     var referencia by remember { mutableStateOf<GeoPoint?>(null) }
     var centroAplicado by remember { mutableStateOf<GeoPoint?>(null) }
     val mapHolder = remember { arrayOfNulls<MapView>(1) }
     val keyHolder = remember { arrayOfNulls<String>(1) }
+
+    LaunchedEffect(centroSolicitado) {
+        centroSolicitado?.let { centroMapa = it }
+    }
 
     val puntosBase = repo.puntosVisibles(productoFiltro)
     val referenciaEfectiva = referencia ?: centroMapa
@@ -123,7 +139,19 @@ fun MapScreen(
             )
         }
     }
-    val markersKey = grupos.joinToString("|") { g -> g.puntos.joinToString(",") { it.id } }
+    val markersKey = grupos.joinToString("|") { g -> g.puntos.joinToString(",") { it.id } } +
+        "|user:" + miUbicacion.toString() + "|dest:" + destacarPuntoId
+
+    val filtrosActivos = listOf(
+        provinciaFiltro != null, municipioFiltro != null, distanciaMax != null, precioMax != null
+    ).count { it }
+
+    fun limpiarFiltros() {
+        provinciaFiltro = null
+        municipioFiltro = null
+        distanciaMax = null
+        precioMax = null
+    }
 
     Column(Modifier.fillMaxSize()) {
         HeaderMarca("Mapa de precios", "El más barato cerca de ti")
@@ -134,76 +162,34 @@ fun MapScreen(
             item {
                 FilterChip(
                     selected = productoFiltro == null,
-                    onClick = { productoFiltro = null },
+                    onClick = { onProductoFiltroChange(null) },
                     label = { Text("Todos") }
                 )
             }
             items(repo.productos, key = { it.id }) { prod ->
                 FilterChip(
                     selected = productoFiltro == prod.id,
-                    onClick = { productoFiltro = if (productoFiltro == prod.id) null else prod.id },
+                    onClick = { onProductoFiltroChange(if (productoFiltro == prod.id) null else prod.id) },
                     label = { Text(prod.nombre) }
                 )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            Box(Modifier.weight(1f)) {
-                SelectField(
-                    label = "Provincia",
-                    value = provinciaFiltro ?: "Todas",
-                    options = listOf("Todas") + UbicacionesCuba.provincias.keys.toList(),
-                    onSelect = { p ->
-                        provinciaFiltro = if (p == "Todas") null else p
-                        municipioFiltro = null
-                    }
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            Box(Modifier.weight(1f)) {
-                SelectField(
-                    label = "Municipio",
-                    value = municipioFiltro ?: "Todos",
-                    options = listOf("Todos") + (
-                        provinciaFiltro?.let { UbicacionesCuba.municipiosDe(it) }
-                            ?: UbicacionesCuba.provincias.values.flatMap { it.keys }.distinct().sorted()
-                        ),
-                    onSelect = { m ->
-                        municipioFiltro = if (m == "Todos") null else m
-                        if (m != "Todos") {
-                            val prov = provinciaFiltro ?: UbicacionesCuba.provinciaDeMunicipio(m)
-                            val coords = UbicacionesCuba.coordenadas(prov ?: "", m)
-                            if (coords != null) centroMapa = GeoPoint(coords.lat, coords.lng)
-                        }
-                    }
-                )
-            }
-        }
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Distancia:", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(4.dp))
-            listOf(500.0 to "500 m", 1000.0 to "1 km", 3000.0 to "3 km").forEach { (valor, etiqueta) ->
-                FilterChip(
-                    selected = distanciaMax == valor,
-                    onClick = { distanciaMax = if (distanciaMax == valor) null else valor },
-                    label = { Text(etiqueta) }
+            OutlinedButton(onClick = { mostrarFiltros = true }, modifier = Modifier.weight(1f)) {
+                Text(
+                    if (filtrosActivos > 0) "Filtros ($filtrosActivos)"
+                    else "Filtros de ubicación y precio"
                 )
                 Spacer(Modifier.width(4.dp))
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
             }
-            Text("Precio máx.:", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(4.dp))
-            listOf(100.0 to "100", 300.0 to "300", 600.0 to "600", 1000.0 to "1000", 4000.0 to "4000").forEach { (valor, etiqueta) ->
-                FilterChip(
-                    selected = precioMax == valor,
-                    onClick = { precioMax = if (precioMax == valor) null else valor },
-                    label = { Text("$etiqueta CUP") }
-                )
-                Spacer(Modifier.width(4.dp))
+            if (filtrosActivos > 0) {
+                IconButton(onClick = ::limpiarFiltros) {
+                    Icon(Icons.Filled.Close, contentDescription = "Limpiar filtros")
+                }
             }
         }
 
@@ -288,6 +274,7 @@ fun MapScreen(
                                     marker.setIcon(
                                         context.getDrawable(
                                             when {
+                                                p.id == destacarPuntoId -> R.drawable.ic_pin_destacado
                                                 esMasBarato -> R.drawable.ic_pin_cheap
                                                 fresca -> R.drawable.ic_pin_normal
                                                 else -> R.drawable.ic_pin_stale
@@ -320,6 +307,17 @@ fun MapScreen(
                                 }
                                 map.overlays.add(marker)
                             }
+                            // Marcador de "tu ubicacion" con signo propio.
+                            miUbicacion?.let { geo ->
+                                map.overlays.add(
+                                    Marker(map).apply {
+                                        position = geo
+                                        title = "Tu ubicación"
+                                        setIcon(context.getDrawable(R.drawable.ic_pin_user))
+                                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                    }
+                                )
+                            }
                             keyHolder[0] = markersKey
                             map.invalidate()
                         }
@@ -342,12 +340,97 @@ fun MapScreen(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     onUbicacion = { lat, lng ->
                         val geo = GeoPoint(lat, lng)
+                        miUbicacion = geo
                         referencia = geo
                         centroMapa = geo
                     }
                 )
             }
         }
+    }
+
+    if (mostrarFiltros) {
+        AlertDialog(
+            onDismissRequest = { mostrarFiltros = false },
+            title = { Text("Filtros del mapa") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SelectField(
+                        label = "Provincia",
+                        value = provinciaFiltro ?: "Todas",
+                        options = listOf("Todas") + UbicacionesCuba.provincias.keys.toList(),
+                        onSelect = { p ->
+                            provinciaFiltro = if (p == "Todas") null else p
+                            municipioFiltro = null
+                        }
+                    )
+                    SelectField(
+                        label = "Municipio",
+                        value = municipioFiltro ?: "Todos",
+                        options = listOf("Todos") + (
+                            provinciaFiltro?.let { UbicacionesCuba.municipiosDe(it) }
+                                ?: UbicacionesCuba.provincias.values.flatMap { it.keys }.distinct().sorted()
+                            ),
+                        onSelect = { m ->
+                            municipioFiltro = if (m == "Todos") null else m
+                            if (m != "Todos") {
+                                val prov = provinciaFiltro ?: UbicacionesCuba.provinciaDeMunicipio(m)
+                                val coords = UbicacionesCuba.coordenadas(prov ?: "", m)
+                                if (coords != null) centroMapa = GeoPoint(coords.lat, coords.lng)
+                            }
+                        }
+                    )
+                    Text(
+                        "Distancia",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Row {
+                        FilterChip(
+                            selected = distanciaMax == null,
+                            onClick = { distanciaMax = null },
+                            label = { Text("Sin límite") }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        listOf(500.0 to "500 m", 1000.0 to "1 km", 3000.0 to "3 km").forEach { (valor, etiqueta) ->
+                            FilterChip(
+                                selected = distanciaMax == valor,
+                                onClick = { distanciaMax = valor },
+                                label = { Text(etiqueta) }
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                    }
+                    Text(
+                        "Precio máximo",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Row {
+                        FilterChip(
+                            selected = precioMax == null,
+                            onClick = { precioMax = null },
+                            label = { Text("Sin límite") }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        listOf(100.0 to "100", 300.0 to "300", 600.0 to "600", 1000.0 to "1000", 4000.0 to "4000").forEach { (valor, etiqueta) ->
+                            FilterChip(
+                                selected = precioMax == valor,
+                                onClick = { precioMax = valor },
+                                label = { Text("$etiqueta CUP") }
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarFiltros = false }) { Text("Listo") }
+            },
+            dismissButton = {
+                TextButton(onClick = ::limpiarFiltros) { Text("Limpiar") }
+            }
+        )
     }
 }
 

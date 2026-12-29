@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.4.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.5.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,20 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.5
+
+- **Crash al publicar corregido**: con GPS la variacion era 0 y `Random.nextDouble`
+  lanzaba excepcion; ahora existe el helper puro `aplicarJitter` (con tests) y la
+  publicacion muestra el error en pantalla en vez de cerrarse.
+- **Tu ubicacion en el mapa**: al dar al GPS aparece un **punto azul "Tu ubicación"**
+  y el mapa se centra en ti.
+- **Ver en el mapa desde Buscar**: icono de ubicacion junto al producto y junto a cada
+  punto; el punto queda resaltado con una **estrella ambar**.
+- **Filtros mas limpios**: provincia, municipio, distancia y precio viven en un
+  dialogo "Filtros" con contador y boton de limpiar.
+- **Visual profesional**: barra inferior flotante redondeada y cabecera con logo.
+- 2 tests nuevos de jitter (15 en total).
 
 ## Novedades v1.4
 
@@ -198,14 +212,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.4.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.5.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.4)
+- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.5)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil

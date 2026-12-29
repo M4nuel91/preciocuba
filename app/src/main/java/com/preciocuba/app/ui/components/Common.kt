@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
+import com.preciocuba.app.R
 import com.google.android.gms.location.Priority
 import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.Producto
@@ -124,11 +125,20 @@ fun HeaderMarca(titulo: String, subtitulo: String? = null, modifier: Modifier = 
             .background(Brush.verticalGradient(listOf(Color(0xFF1B5E20), Color(0xFF2E7D32))))
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text(
-            "PrecioCuba",
-            style = MaterialTheme.typography.headlineSmall,
-            color = Color.White
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = Color.Unspecified
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "PrecioCuba",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White
+            )
+        }
         Text(
             titulo,
             style = MaterialTheme.typography.titleMedium,

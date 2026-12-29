@@ -1,6 +1,6 @@
 {
-  "versionName": "1.4",
-  "versionCode": 5,
-  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.4.apk",
-  "notas": "Mapa en cuadrado con zoom propio y filtros de provincia y municipio\nGPS fiable con Play Services y boton visible\nSplash de marca y interfaz mas premium\nSincronizacion bidireccional del JSON unico en la nube (Supabase)"
+  "versionName": "1.5",
+  "versionCode": 6,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.5.apk",
+  "notas": "Arreglado el cierre al publicar precios con GPS\nTu ubicación y los puntos buscados se marcan en el mapa\nFiltros del mapa más limpios y profesionales\nBarra inferior flotante y cabecera con logo"
 }

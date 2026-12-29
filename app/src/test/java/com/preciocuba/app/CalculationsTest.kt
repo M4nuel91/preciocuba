@@ -1,10 +1,12 @@
 package com.preciocuba.app
 
 import com.preciocuba.app.data.PuntoPrecio
+import com.preciocuba.app.data.aplicarJitter
 import com.preciocuba.app.data.calcularStats
 import com.preciocuba.app.data.promediosPorDia
 import com.preciocuba.app.data.variacionPrecio
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -77,5 +79,22 @@ class CalculationsTest {
         assertEquals(-20.0, variacionPrecio(baja)!!.first, 0.001)
 
         assertNull(variacionPrecio(listOf(punto("arroz", 100.0, ahora))))
+    }
+
+    @Test
+    fun jitterCeroNoCambiaNiLlamaAlGenerador() {
+        var llamado = false
+        val resultado = aplicarJitter(23.5, 0.0) { _, _ ->
+            llamado = true
+            0.1
+        }
+        assertEquals(23.5, resultado, 0.0001)
+        assertFalse(llamado)
+    }
+
+    @Test
+    fun jitterConVariacionUsaElGenerador() {
+        val resultado = aplicarJitter(23.5, 0.004) { a, b -> (a + b) / 2 }
+        assertEquals(23.5, resultado, 0.0001)
     }
 }

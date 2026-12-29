@@ -35,6 +35,14 @@ fun promediosPorDia(
 }
 
 /**
+ * Aplica una variacion aleatoria a una coordenada. Si variacion == 0 no cambia
+ * nada y NO llama al generador (Random.nextDouble con origen == bound lanzaria
+ * IllegalArgumentException, que cerraba la app al publicar con GPS).
+ */
+fun aplicarJitter(base: Double, variacion: Double, aleatorio: (Double, Double) -> Double): Double =
+    if (variacion > 0) base + aleatorio(-variacion, variacion) else base
+
+/**
  * Variacion entre el ultimo y el penultimo precio de un historial ordenado
  * ascendentemente por fecha. Devuelve (diferencia CUP, porcentaje) o null si
  * no hay dos reportes para comparar (sube/baja del precio).

@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -28,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import org.osmdroid.util.GeoPoint
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Actualizador
 import com.preciocuba.app.data.Sincronizador
@@ -65,6 +71,9 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
     var reportePrevio by remember { mutableStateOf<PuntoPrecio?>(null) }
     var rutaPunto by remember { mutableStateOf<PuntoPrecio?>(null) }
     var actualizacion by remember { mutableStateOf<ActualizacionInfo?>(null) }
+    var mapaProducto by remember { mutableStateOf<String?>(null) }
+    var mapaCentro by remember { mutableStateOf<GeoPoint?>(null) }
+    var destacarPuntoId by remember { mutableStateOf<String?>(null) }
 
     // Detecta automaticamente si hay una version nueva publicada en GitHub.
     LaunchedEffect(Unit) {
@@ -144,9 +153,29 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                             repo = repo,
                             onPuntoClick = { puntoDetalle = it },
                             actualizacion = actualizacion,
-                            onActualizar = { pantalla = "actualizacion" }
+                            onActualizar = { pantalla = "actualizacion" },
+                            productoFiltro = mapaProducto,
+                            onProductoFiltroChange = { mapaProducto = it },
+                            centroSolicitado = mapaCentro,
+                            destacarPuntoId = destacarPuntoId
                         )
-                        Tab.Buscar -> SearchScreen(repo, onPuntoClick = { puntoDetalle = it })
+                        Tab.Buscar -> SearchScreen(
+                            repo = repo,
+                            onPuntoClick = { puntoDetalle = it },
+                            onVerProductoEnMapa = { productoId ->
+                                mapaProducto = productoId
+                                val primero = repo.puntosVisibles(productoId).minByOrNull { it.precio }
+                                mapaCentro = primero?.let { GeoPoint(it.latitud, it.longitud) }
+                                destacarPuntoId = primero?.id
+                                tab = Tab.Mapa
+                            },
+                            onVerPuntoEnMapa = { p ->
+                                mapaProducto = null
+                                mapaCentro = GeoPoint(p.latitud, p.longitud)
+                                destacarPuntoId = p.id
+                                tab = Tab.Mapa
+                            }
+                        )
                         Tab.Reportar -> ReportScreen(
                             repo = repo,
                             previo = reportePrevio,
@@ -166,7 +195,12 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                 }
             }
             if (puntoDetalle == null && pantalla == null && rutaPunto == null) {
-                NavigationBar {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t,
@@ -178,6 +212,7 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                             label = { Text(t.titulo) }
                         )
                     }
+                }
                 }
             }
         }

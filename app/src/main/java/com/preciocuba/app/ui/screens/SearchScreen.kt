@@ -13,12 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,7 +60,12 @@ import java.util.Locale
 
 /** Busqueda de producto: selector visual, estadisticas, tendencia y puntos. */
 @Composable
-fun SearchScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
+fun SearchScreen(
+    repo: PrecioRepository,
+    onPuntoClick: (PuntoPrecio) -> Unit,
+    onVerProductoEnMapa: (String) -> Unit = {},
+    onVerPuntoEnMapa: (PuntoPrecio) -> Unit = {}
+) {
     val context = LocalContext.current
     var productoId by remember { mutableStateOf(repo.productos.first().id) }
     var dias by remember { mutableStateOf(7) }
@@ -77,12 +84,17 @@ fun SearchScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
         HeaderMarca("Buscar", "Encuentra el precio más bajo cerca de ti")
         Column(Modifier.padding(16.dp)) {
             Text("Producto", style = MaterialTheme.typography.labelLarge)
-            OutlinedButton(
-                onClick = { mostrarSelector = true },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            ) {
-                Text(producto.nombre, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = { mostrarSelector = true },
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                ) {
+                    Text(producto.nombre, modifier = Modifier.weight(1f))
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                }
+                IconButton(onClick = { onVerProductoEnMapa(productoId) }) {
+                    Icon(Icons.Filled.LocationOn, contentDescription = "Ver en el mapa")
+                }
             }
             Spacer(Modifier.padding(vertical = 8.dp))
 
@@ -174,6 +186,9 @@ fun SearchScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
                             FrescuraChip(frescuraDe(p.timestamp))
                         }
                         PrecioTexto(p.precio, p.unidad)
+                        IconButton(onClick = { onVerPuntoEnMapa(p) }) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = "Ver en el mapa")
+                        }
                     }
                 }
             }

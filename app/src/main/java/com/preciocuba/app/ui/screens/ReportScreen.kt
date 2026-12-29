@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.preciocuba.app.data.PuntoPrecio
+import com.preciocuba.app.data.aplicarJitter
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.UbicacionesCuba
@@ -99,25 +100,29 @@ fun ReportScreen(repo: PrecioRepository, previo: PuntoPrecio?, onDone: () -> Uni
             baseLng = coords.lng
         }
         val variacion = if (gpsPoint != null) 0.0 else 0.004
-        repo.reportar(
-            PuntoPrecio(
-                id = "punto_${System.currentTimeMillis()}",
-                productoId = productoId,
-                precio = valor,
-                unidad = unidad,
-                latitud = baseLat + Random.nextDouble(-variacion, variacion),
-                longitud = baseLng + Random.nextDouble(-variacion, variacion),
-                nombrePunto = "Punto reportado en $comunidad, $municipio",
-                provincia = provincia,
-                municipio = municipio,
-                comunidad = comunidad,
-                timestamp = System.currentTimeMillis()
+        try {
+            repo.reportar(
+                PuntoPrecio(
+                    id = "punto_${System.currentTimeMillis()}",
+                    productoId = productoId,
+                    precio = valor,
+                    unidad = unidad,
+                    latitud = aplicarJitter(baseLat, variacion) { a, b -> Random.nextDouble(a, b) },
+                    longitud = aplicarJitter(baseLng, variacion) { a, b -> Random.nextDouble(a, b) },
+                    nombrePunto = "Punto reportado en $comunidad, $municipio",
+                    provincia = provincia,
+                    municipio = municipio,
+                    comunidad = comunidad,
+                    timestamp = System.currentTimeMillis()
+                )
             )
-        )
-        haptics.performHapticFeedback(
-            androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
-        )
-        onDone()
+            haptics.performHapticFeedback(
+                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+            )
+            onDone()
+        } catch (e: Exception) {
+            error = "No se pudo publicar el precio: ${e.message}"
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
