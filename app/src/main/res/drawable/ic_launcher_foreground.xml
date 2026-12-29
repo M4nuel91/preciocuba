@@ -4,11 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Moneda ambar con barras de precio verde: identidad de PrecioCuba. -->
+    <!-- Moneda ambar con linea de tendencia blanca: identidad premium de PrecioCuba. -->
     <path
         android:fillColor="#FFFFB300"
-        android:pathData="M54,26 a28,28 0 1,0 0.1,0 z" />
+        android:pathData="M54,24 a30,30 0 1,0 0.1,0 z" />
     <path
-        android:fillColor="#FF1B5E20"
-        android:pathData="M40,58 h6 v14 h-6 z M51,48 h6 v24 h-6 z M62,40 h6 v32 h-6 z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M38,64 L50,52 L60,58 L76,40" />
 </vector>

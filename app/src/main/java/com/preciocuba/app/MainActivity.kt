@@ -5,12 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.ui.PrecioCubaApp
+import com.preciocuba.app.ui.SplashScreen
+import kotlinx.coroutines.delay
 import com.preciocuba.app.ui.theme.PrecioCubaTheme
 import org.osmdroid.config.Configuration
 import java.io.File
@@ -39,7 +43,13 @@ fun RootApp() {
         "claro" -> false
         else -> isSystemInDarkTheme()
     }
+    var mostrandoSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(1600)
+        mostrandoSplash = false
+    }
     PrecioCubaTheme(darkTheme = darkTheme) {
-        PrecioCubaApp(repo = repo, modoOscuro = modoOscuro)
+        if (mostrandoSplash) SplashScreen()
+        else PrecioCubaApp(repo = repo, modoOscuro = modoOscuro)
     }
 }

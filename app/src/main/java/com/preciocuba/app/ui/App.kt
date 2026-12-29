@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Actualizador
 import com.preciocuba.app.data.Sincronizador
+import com.preciocuba.app.data.SupabaseNube
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.ui.screens.AcercaScreen
@@ -73,9 +74,16 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
         }
     }
 
-    // Sincroniza los precios de la nube (GitHub) con los locales al arrancar.
+    // Sincroniza los precios con la nube al arrancar: Supabase (bidireccional)
+    // si esta configurada, si no, GitHub de solo lectura.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { Sincronizador.sincronizar(repo) }
+        withContext(Dispatchers.IO) {
+            if (repo.supabaseUrl.isNotBlank() && repo.supabaseKey.isNotBlank()) {
+                SupabaseNube.sincronizar(repo, SupabaseNube.Config(repo.supabaseUrl, repo.supabaseKey))
+            } else {
+                Sincronizador.sincronizar(repo)
+            }
+        }
     }
 
     fun toast(mensaje: String) {

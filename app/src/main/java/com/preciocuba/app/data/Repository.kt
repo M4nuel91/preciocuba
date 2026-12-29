@@ -40,6 +40,30 @@ class PrecioRepository(context: Context) {
         prefs.edit().putLong("ultima_sync", fecha).apply()
     }
 
+    /** Timestamp de la ultima modificacion local (reportes, confirmaciones, sync). */
+    var ultimaModificacion: Long = prefs.getLong("ultima_mod", 0L)
+        private set
+
+    var supabaseUrl: String = prefs.getString("supabase_url", "") ?: ""
+        private set
+
+    var supabaseKey: String = prefs.getString("supabase_key", "") ?: ""
+        private set
+
+    fun setSupabaseConfig(url: String, key: String) {
+        supabaseUrl = url.trim()
+        supabaseKey = key.trim()
+        prefs.edit()
+            .putString("supabase_url", supabaseUrl)
+            .putString("supabase_key", supabaseKey)
+            .apply()
+    }
+
+    private fun tocar() {
+        ultimaModificacion = System.currentTimeMillis()
+        prefs.edit().putLong("ultima_mod", ultimaModificacion).apply()
+    }
+
     /** "sistema" | "claro" | "oscuro" */
     var modoOscuro: String = prefs.getString("modo_oscuro", "sistema") ?: "sistema"
         private set
@@ -56,6 +80,7 @@ class PrecioRepository(context: Context) {
             // los reportes que haya hecho el usuario.
             puntos = puntos.filter { !it.id.startsWith("semilla_") } + datosSemilla()
             prefs.edit().putInt("seed_version", SEED_VERSION).apply()
+            tocar()
         }
         purgarAntiguos()
         guardarPuntos()
@@ -113,6 +138,17 @@ class PrecioRepository(context: Context) {
     fun reportar(punto: PuntoPrecio) {
         puntos = puntos + punto
         guardarPuntos()
+        tocar()
+    }
+
+    /** Reemplaza los puntos locales por los de la nube (descarga o fusion). */
+    fun reemplazarPuntos(remotos: List<PuntoPrecio>, fecha: Long) {
+        puntos = remotos
+        purgarAntiguos()
+        guardarPuntos()
+        registrarSincronizacion(fecha)
+        ultimaModificacion = fecha
+        prefs.edit().putLong("ultima_mod", fecha).apply()
     }
 
     /** Fusiona puntos de la nube con los locales (local-first). */
@@ -132,6 +168,7 @@ class PrecioRepository(context: Context) {
             if (it.id == puntoId) it.copy(confirmaciones = it.confirmaciones + 1) else it
         }
         guardarPuntos()
+        tocar()
     }
 
     /** Puntos visibles en el mapa: producto opcional y maximo 3 dias de actualidad. */

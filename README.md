@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.3.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.4.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,21 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.4
+
+- **Mapa en cuadrado** con bordes redondeados: el zoom ocurre **dentro** del cuadrado
+  (pellizco o botones +/− propios), sin controles nativos que lo distorsionan. Los
+  marcadores solo se redibujan cuando cambian los datos, no en cada zoom.
+- **Filtros de provincia y municipio**: el mapa se centra en la ubicación elegida y
+  filtra los puntos de precio.
+- **GPS fiable** con Play Services Location (`getCurrentLocation`) y botón visible
+  tipo FAB; si falla, usa la última ubicación conocida.
+- **Splash de marca animado** al abrir la app, icono renovado y **formas redondeadas
+  premium** en todo el tema.
+- **Sincronización bidireccional del JSON único en la nube (Supabase)**: Configuración →
+  Nube para pegar URL y anon key. La app decide **descargar / subir / fusionar** según
+  los timestamps; si no configuras, usa GitHub de solo lectura. 2 tests nuevos (13 total).
 
 ## Novedades v1.3
 
@@ -68,6 +83,26 @@ se necesita un backend con API de escritura.** Opciones analizadas:
 
 Recomendación: Firebase o Supabase. No se guardan tokens ni credenciales en la app;
 la clave de API vive en el cliente junto con reglas de seguridad (RLS) del lado servidor.
+
+## Configuración de Supabase (JSON único en la nube)
+
+1. Crea un proyecto gratis en supabase.com.
+2. En el editor SQL ejecuta:
+
+   ```sql
+   create table if not exists precios_cuba (id int primary key, doc jsonb not null);
+   alter table precios_cuba enable row level security;
+   create policy "lectura publica" on precios_cuba for select using (true);
+   create policy "insersion publica" on precios_cuba for insert with check (true);
+   create policy "actualizacion publica" on precios_cuba for update using (true) with check (true);
+   ```
+
+3. En Project Settings → API copia la **URL** y la **anon key** (publica por diseño).
+4. En la app: Perfil → Configuración → Nube, pega ambos valores, pulsa **Guardar** y
+   **Sincronizar ahora**.
+
+La app guarda el JSON completo en la fila `id=1` de `precios_cuba` y en cada sync decide:
+**descargar** (nube más nueva), **subir** (local más nuevo) o **fusionar** (ambos cambiaron).
 
 ## Novedades v1.1
 
@@ -163,14 +198,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.3.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.4.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.3)
+- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.4)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil

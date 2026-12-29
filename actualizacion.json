@@ -1,6 +1,6 @@
 {
-  "versionName": "1.3",
-  "versionCode": 4,
-  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.3.apk",
-  "notas": "Tarjeta de precio más barato por producto y punto más cercano\nLa semilla de precios se actualiza sola al actualizar la app\nGPS mejorado: busca señal GPS y de red hasta 20 segundos\nSincronización en la nube de precios al abrir la app\nNuevos tests de sincronización"
+  "versionName": "1.4",
+  "versionCode": 5,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.4.apk",
+  "notas": "Mapa en cuadrado con zoom propio y filtros de provincia y municipio\nGPS fiable con Play Services y boton visible\nSplash de marca y interfaz mas premium\nSincronizacion bidireccional del JSON unico en la nube (Supabase)"
 }

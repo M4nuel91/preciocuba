@@ -38,6 +38,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.Producto
 import com.preciocuba.app.data.formatoPrecio
@@ -228,7 +231,7 @@ fun SelectField(
             onClick = { expandido = true },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("$label: $value", modifier = Modifier.weight(1f))
+            Text("$label: $value", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(
@@ -317,7 +320,7 @@ fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier =
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { concedido -> if (concedido) buscar() }
-    IconButton(
+    FloatingActionButton(
         onClick = {
             val permiso = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACCESS_FINE_LOCATION
@@ -325,7 +328,9 @@ fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier =
             if (permiso == PackageManager.PERMISSION_GRANTED) buscar()
             else launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         },
-        modifier = modifier
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Icon(Icons.Filled.LocationOn, contentDescription = "Usar mi ubicación actual")
     }
@@ -334,43 +339,26 @@ fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier =
 @SuppressLint("MissingPermission")
 internal fun obtenerUltimaUbicacion(context: Context, onResult: (GeoPoint?) -> Unit) {
     try {
+        // Play Services Location: obtencion actual de ubicacion (mas fiable).
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+            .addOnSuccessListener { loc ->
+                if (loc != null) onResult(GeoPoint(loc.latitude, loc.longitude))
+                else ultimoConocido(context, onResult)
+            }
+            .addOnFailureListener { ultimoConocido(context, onResult) }
+    } catch (e: Exception) {
+        ultimoConocido(context, onResult)
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun ultimoConocido(context: Context, onResult: (GeoPoint?) -> Unit) {
+    try {
         val manager = context.getSystemService(LocationManager::class.java)
-        val ultima = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        val loc = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-        if (ultima != null) {
-            onResult(GeoPoint(ultima.latitude, ultima.longitude))
-            return
-        }
-        // Sin ultima ubicacion conocida: pedir actualizaciones de GPS y red
-        // (max 20 segundos) hasta obtener un fix.
-        val handler = Handler(Looper.getMainLooper())
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                handler.removeCallbacksAndMessages(null)
-                manager.removeUpdates(this)
-                onResult(GeoPoint(location.latitude, location.longitude))
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-
-            override fun onProviderEnabled(provider: String) {}
-
-            override fun onProviderDisabled(provider: String) {}
-        }
-        for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)) {
-            try {
-                manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-            } catch (e: Exception) {
-            }
-        }
-        handler.postDelayed({
-            try {
-                manager.removeUpdates(listener)
-            } catch (e: Exception) {
-            }
-            onResult(null)
-        }, 20_000)
+        onResult(loc?.let { GeoPoint(it.latitude, it.longitude) })
     } catch (e: Exception) {
         onResult(null)
     }

@@ -27,6 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +36,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.UbicacionesCuba
+import com.preciocuba.app.data.Sincronizador
+import com.preciocuba.app.data.SupabaseNube
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.preciocuba.app.data.formatoPrecio
 import com.preciocuba.app.data.horaRelativa
 import android.Manifest
@@ -295,6 +302,60 @@ fun ConfigScreen(
         ) {
             Text("Borrar caché y restaurar datos semilla")
         }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("Nube (sincronización bidireccional)", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "JSON único en la nube con Supabase. Si no configuras, se usa la nube de GitHub de solo lectura.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        var nubeUrl by remember { mutableStateOf(repo.supabaseUrl) }
+        var nubeKey by remember { mutableStateOf(repo.supabaseKey) }
+        var estadoSync by remember { mutableStateOf("") }
+        val scope = rememberCoroutineScope()
+        OutlinedTextField(
+            value = nubeUrl,
+            onValueChange = { nubeUrl = it },
+            label = { Text("URL de Supabase") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = nubeKey,
+            onValueChange = { nubeKey = it },
+            label = { Text("Anon key") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.padding(top = 8.dp)) {
+            Button(onClick = {
+                repo.setSupabaseConfig(nubeUrl, nubeKey)
+                estadoSync = "Configuración guardada"
+            }) {
+                Text("Guardar")
+            }
+            Button(onClick = {
+                scope.launch {
+                    estadoSync = withContext(Dispatchers.IO) {
+                        if (nubeUrl.isBlank() || nubeKey.isBlank()) {
+                            val r = Sincronizador.sincronizar(repo)
+                            r?.let { "GitHub: +${it.nuevos} precios nuevos" } ?: "Sin conexión"
+                        } else {
+                            SupabaseNube.sincronizar(repo, SupabaseNube.Config(nubeUrl, nubeKey)).mensaje
+                        }
+                    }
+                }
+            }) {
+                Text("Sincronizar ahora")
+            }
+        }
+        if (estadoSync.isNotEmpty()) {
+            Text(
+                estadoSync,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 
@@ -315,7 +376,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.3 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.4 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

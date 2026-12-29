@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,18 +35,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.preciocuba.app.R
-import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.ActualizacionInfo
+import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
+import com.preciocuba.app.data.UbicacionesCuba
 import com.preciocuba.app.data.frescuraDe
 import com.preciocuba.app.data.formatoPrecio
 import com.preciocuba.app.data.horaRelativa
 import com.preciocuba.app.ui.components.BotonMiUbicacion
 import com.preciocuba.app.ui.components.HeaderMarca
+import com.preciocuba.app.ui.components.SelectField
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -56,9 +62,10 @@ import kotlin.math.floor
 private data class GrupoMapa(val centro: GeoPoint, val puntos: List<PuntoPrecio>)
 
 /**
- * Mapa interactivo con OpenStreetMap (osmdroid). El marcador mas barato se
- * destaca en verde; al alejar el mapa los puntos se agrupan en clusters
- * con el contador de precios dentro del circulo.
+ * Mapa interactivo en un cuadrado con bordes redondeados: el zoom se hace DENTRO
+ * del cuadrado (pellizco o botones +/- propios), sin controles nativos que
+ * distorsionen la vista. Filtra por producto, provincia, municipio, distancia y
+ * precio; el centro del mapa sigue la provincia/municipio elegida.
  */
 @Composable
 fun MapScreen(
@@ -69,12 +76,16 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     var productoFiltro by remember { mutableStateOf<String?>(null) }
+    var provinciaFiltro by remember { mutableStateOf<String?>(null) }
+    var municipioFiltro by remember { mutableStateOf<String?>(null) }
     var distanciaMax by remember { mutableStateOf<Double?>(null) }
     var precioMax by remember { mutableStateOf<Double?>(null) }
     var zoom by remember { mutableFloatStateOf(15f) }
     var centroMapa by remember { mutableStateOf(GeoPoint(23.1136, -82.3666)) }
     var referencia by remember { mutableStateOf<GeoPoint?>(null) }
     var centroAplicado by remember { mutableStateOf<GeoPoint?>(null) }
+    val mapHolder = remember { arrayOfNulls<MapView>(1) }
+    val keyHolder = remember { arrayOfNulls<String>(1) }
 
     val puntosBase = repo.puntosVisibles(productoFiltro)
     val referenciaEfectiva = referencia ?: centroMapa
@@ -82,7 +93,9 @@ fun MapScreen(
         val okPrecio = precioMax == null || p.precio <= precioMax!!
         val okDistancia = if (distanciaMax == null) true else
             distanciaEnMetros(referenciaEfectiva, GeoPoint(p.latitud, p.longitud)) <= distanciaMax!!
-        okPrecio && okDistancia
+        val okProvincia = provinciaFiltro == null || p.provincia == provinciaFiltro
+        val okMunicipio = municipioFiltro == null || p.municipio == municipioFiltro
+        okPrecio && okDistancia && okProvincia && okMunicipio
     }
     // El "mas barato" solo tiene sentido dentro de un producto seleccionado;
     // con "Todos" se muestra el punto mas cercano en su lugar.
@@ -110,6 +123,7 @@ fun MapScreen(
             )
         }
     }
+    val markersKey = grupos.joinToString("|") { g -> g.puntos.joinToString(",") { it.id } }
 
     Column(Modifier.fillMaxSize()) {
         HeaderMarca("Mapa de precios", "El más barato cerca de ti")
@@ -129,6 +143,38 @@ fun MapScreen(
                     selected = productoFiltro == prod.id,
                     onClick = { productoFiltro = if (productoFiltro == prod.id) null else prod.id },
                     label = { Text(prod.nombre) }
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Box(Modifier.weight(1f)) {
+                SelectField(
+                    label = "Provincia",
+                    value = provinciaFiltro ?: "Todas",
+                    options = listOf("Todas") + UbicacionesCuba.provincias.keys.toList(),
+                    onSelect = { p ->
+                        provinciaFiltro = if (p == "Todas") null else p
+                        municipioFiltro = null
+                    }
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(Modifier.weight(1f)) {
+                SelectField(
+                    label = "Municipio",
+                    value = municipioFiltro ?: "Todos",
+                    options = listOf("Todos") + (
+                        provinciaFiltro?.let { UbicacionesCuba.municipiosDe(it) }
+                            ?: UbicacionesCuba.provincias.values.flatMap { it.keys }.distinct().sorted()
+                        ),
+                    onSelect = { m ->
+                        municipioFiltro = if (m == "Todos") null else m
+                        if (m != "Todos") {
+                            val prov = provinciaFiltro ?: UbicacionesCuba.provinciaDeMunicipio(m)
+                            val coords = UbicacionesCuba.coordenadas(prov ?: "", m)
+                            if (coords != null) centroMapa = GeoPoint(coords.lat, coords.lng)
+                        }
+                    }
                 )
             }
         }
@@ -192,85 +238,115 @@ fun MapScreen(
             }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
-                modifier = Modifier.matchParentSize(),
-                factory = { ctx ->
-                    MapView(ctx).apply {
-                        setTileSource(TileSourceFactory.MAPNIK)
-                        setMultiTouchControls(true)
-                        controller.setZoom(15.0)
-                        controller.setCenter(centroMapa)
-                        addMapListener(object : MapListener {
-                            override fun onScroll(event: ScrollEvent): Boolean = false
-                            override fun onZoom(event: ZoomEvent): Boolean {
-                                zoom = this@apply.zoomLevelDouble.toFloat()
-                                return false
-                            }
-                        })
-                        onResume()
-                    }
-                },
-                onRelease = { it.onPause() },
-                update = { map ->
-                    if (centroAplicado != centroMapa) {
-                        map.controller.setCenter(centroMapa)
-                        centroAplicado = centroMapa
-                    }
-                    map.overlays.removeAll { it is Marker }
-                    grupos.forEach { grupo ->
-                        val marker = Marker(map)
-                        marker.position = grupo.centro
-                        if (grupo.puntos.size == 1) {
-                            val p = grupo.puntos.first()
-                            val esMasBarato = masBarato?.id == p.id
-                            val fresca = frescuraDe(p.timestamp) == Frescura.FRESCA
-                            marker.setIcon(
-                                context.getDrawable(
-                                    when {
-                                        esMasBarato -> R.drawable.ic_pin_cheap
-                                        fresca -> R.drawable.ic_pin_normal
-                                        else -> R.drawable.ic_pin_stale
-                                    }
-                                )
-                            )
-                            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                            marker.title =
-                                "${repo.productoPorId(p.productoId).nombre}: " +
-                                    "${formatoPrecio(p.precio)} CUP / ${p.unidad}"
-                            marker.snippet = "${p.nombrePunto}\n${horaRelativa(p.timestamp)}"
-                            marker.setOnMarkerClickListener { m, _ ->
-                                if (m === marker) {
-                                    onPuntoClick(p)
-                                    true
-                                } else false
-                            }
-                        } else {
-                            marker.setIcon(clusterIcon(context, grupo.puntos.size))
-                            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                            marker.title = "${grupo.puntos.size} puntos de precio"
-                            marker.snippet = "Toca para acercar el mapa"
-                            marker.setOnMarkerClickListener { m, _ ->
-                                if (m === marker) {
-                                    map.controller.setZoom((map.zoomLevelDouble + 3).coerceAtMost(19.0))
-                                    map.controller.setCenter(grupo.centro)
-                                    true
-                                } else false
-                            }
+        // Mapa en cuadrado: el zoom ocurre dentro de el, sin distorsiones.
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                AndroidView(
+                    modifier = Modifier.matchParentSize(),
+                    factory = { ctx ->
+                        MapView(ctx).apply {
+                            mapHolder[0] = this
+                            setTileSource(TileSourceFactory.MAPNIK)
+                            setMultiTouchControls(true)
+                            setBuiltInZoomControls(false)
+                            controller.setZoom(15.0)
+                            controller.setCenter(centroMapa)
+                            addMapListener(object : MapListener {
+                                override fun onScroll(event: ScrollEvent): Boolean = false
+                                override fun onZoom(event: ZoomEvent): Boolean {
+                                    zoom = this@apply.zoomLevelDouble.toFloat()
+                                    return false
+                                }
+                            })
+                            onResume()
                         }
-                        map.overlays.add(marker)
+                    },
+                    onRelease = {
+                        it.onPause()
+                        mapHolder[0] = null
+                    },
+                    update = { map ->
+                        if (centroAplicado != centroMapa) {
+                            map.controller.setCenter(centroMapa)
+                            centroAplicado = centroMapa
+                        }
+                        // Solo redibuja marcadores cuando cambian los datos,
+                        // no en cada zoom: evita parpadeos y distorsiones.
+                        if (keyHolder[0] != markersKey) {
+                            map.overlays.removeAll { it is Marker }
+                            grupos.forEach { grupo ->
+                                val marker = Marker(map)
+                                marker.position = grupo.centro
+                                if (grupo.puntos.size == 1) {
+                                    val p = grupo.puntos.first()
+                                    val esMasBarato = masBarato?.id == p.id
+                                    val fresca = frescuraDe(p.timestamp) == Frescura.FRESCA
+                                    marker.setIcon(
+                                        context.getDrawable(
+                                            when {
+                                                esMasBarato -> R.drawable.ic_pin_cheap
+                                                fresca -> R.drawable.ic_pin_normal
+                                                else -> R.drawable.ic_pin_stale
+                                            }
+                                        )
+                                    )
+                                    marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                    marker.title =
+                                        "${repo.productoPorId(p.productoId).nombre}: " +
+                                            "${formatoPrecio(p.precio)} CUP / ${p.unidad}"
+                                    marker.snippet = "${p.nombrePunto}\n${horaRelativa(p.timestamp)}"
+                                    marker.setOnMarkerClickListener { m, _ ->
+                                        if (m === marker) {
+                                            onPuntoClick(p)
+                                            true
+                                        } else false
+                                    }
+                                } else {
+                                    marker.setIcon(clusterIcon(context, grupo.puntos.size))
+                                    marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                    marker.title = "${grupo.puntos.size} puntos de precio"
+                                    marker.snippet = "Toca para acercar el mapa"
+                                    marker.setOnMarkerClickListener { m, _ ->
+                                        if (m === marker) {
+                                            map.controller.setZoom((map.zoomLevelDouble + 3).coerceAtMost(19.0))
+                                            map.controller.setCenter(grupo.centro)
+                                            true
+                                        } else false
+                                    }
+                                }
+                                map.overlays.add(marker)
+                            }
+                            keyHolder[0] = markersKey
+                            map.invalidate()
+                        }
                     }
-                    map.invalidate()
+                )
+                Column(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                    Card {
+                        IconButton(onClick = { mapHolder[0]?.controller?.zoomIn() }) {
+                            Text("+", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.padding(vertical = 4.dp))
+                    Card {
+                        IconButton(onClick = { mapHolder[0]?.controller?.zoomOut() }) {
+                            Text("−", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-            )
-            BotonMiUbicacion(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                onUbicacion = { lat, lng ->
-                    val geo = GeoPoint(lat, lng)
-                    referencia = geo
-                    centroMapa = geo
-                }
-            )
+                BotonMiUbicacion(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    onUbicacion = { lat, lng ->
+                        val geo = GeoPoint(lat, lng)
+                        referencia = geo
+                        centroMapa = geo
+                    }
+                )
+            }
         }
     }
 }

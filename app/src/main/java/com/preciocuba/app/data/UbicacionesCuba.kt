@@ -160,4 +160,7 @@ object UbicacionesCuba {
 
     fun coordenadas(provincia: String, municipio: String): MunicipioInfo? =
         provincias[provincia]?.get(municipio)
+
+    fun provinciaDeMunicipio(municipio: String): String? =
+        provincias.entries.firstOrNull { it.value.containsKey(municipio) }?.key
 }
