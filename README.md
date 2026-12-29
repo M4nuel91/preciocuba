@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.0.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.1.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,43 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.1
+
+- **Visual mejorado**: cabecera de marca con degradado verde en cada sección, tarjetas de
+  producto con avatar de color, clusters del mapa con el contador dentro del círculo y
+  tarjetas de estadísticas de colores.
+- **Selector de productos visual**: rejilla de tarjetas en Buscar y Reportar, con opción
+  **Agregar producto** (nombre, categoría y unidad; se guardan en el dispositivo).
+- **Precios de referencia actualizados** con investigación web (nov–dic 2026); fuentes abajo.
+  Para refrescar una instalación existente: Configuración → Borrar caché y restaurar semilla.
+- **Variación de precio sube/baja**: compara el último reporte con el anterior
+  (▲ sube en rojo, ▼ baja en verde, con CUP y porcentaje) en Buscar y en el Detalle.
+- **Cómo llegar dentro de la app**: la ruta se dibuja sobre el mapa de OpenStreetMap (OSRM),
+  sin abrir Google Maps; si no hay conexión muestra una línea recta aproximada.
+- **Geolocalización mejorada**: permisos fine/coarse declarados, solicitud en tiempo de
+  ejecución desde el botón GPS y desde Configuración → Ubicación, y petición de una
+  actualización única (máx. 10 s) si no hay última ubicación conocida.
+- **Tests unitarios** (7) para estadísticas, tendencia, variación y formato:
+  `./gradlew testDebugUnitTest`.
+
+## Fuentes de los precios de referencia (nov–dic 2026)
+
+- Reporte de mercados del 20 sep 2026: arroz 220–360 CUP/libra, pollo 720–780 CUP/libra,
+  aceite 3.800 CUP/litro, cartón de huevos 4.300 CUP, leche en polvo 3.800 CUP/kg
+  (directoriocubano.info/actualidad/precios-alimentos-cuba-septiembre-2026/).
+- Medianas de anuncios Guani hasta el 4 nov 2026: arroz 384 CUP/libra, pollo 815 CUP/libra,
+  aceite 2.721 CUP/litro (moneyexchange.es/blog/costo-vida-cuba-2026/).
+- Aceite hasta 4.000–6.000 CUP/litro y cartones de huevos de 6.600–9.000 CUP
+  (periodicocubano.com); frijoles 700–850 CUP/libra en informal (Cuballama, nov 2026) y
+  280–285 CUP/libra en bodegas.
+- Azúcar 1.300–1.500 CUP/kg en establecimientos privados (2 dic 2026,
+  directoriocubano.info), equivalente a ~600–700 CUP/libra.
+- Leche en polvo hasta 4.800–5.000 CUP/kg (14ymedio/Asere, 29 nov 2026).
+- Café: paquete de 125 g a 300 CUP (BioCubaCafé), equivalente a ~1.090 CUP/libra.
+
+Estos son rangos observados en reportes de consumidores y prensa, **no** precios oficiales
+únicos. La comunidad puede actualizarlos con sus propios reportes desde la app.
 
 ## Estructura de carpetas
 
@@ -70,14 +107,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.0.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.1.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.5 MB, release minificada y firmada)
+- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.1)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil

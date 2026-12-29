@@ -34,6 +34,7 @@ import com.preciocuba.app.ui.screens.DetalleScreen
 import com.preciocuba.app.ui.screens.AyudaScreen
 import com.preciocuba.app.ui.screens.MapScreen
 import com.preciocuba.app.ui.screens.PerfilScreen
+import com.preciocuba.app.ui.screens.RutaScreen
 import com.preciocuba.app.ui.screens.ReportScreen
 import com.preciocuba.app.ui.screens.SearchScreen
 
@@ -53,13 +54,18 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
     var puntoDetalle by remember { mutableStateOf<PuntoPrecio?>(null) }
     var pantalla by remember { mutableStateOf<String?>(null) }
     var reportePrevio by remember { mutableStateOf<PuntoPrecio?>(null) }
+    var rutaPunto by remember { mutableStateOf<PuntoPrecio?>(null) }
 
     fun toast(mensaje: String) {
         Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
     }
 
-    BackHandler(enabled = puntoDetalle != null || pantalla != null) {
-        if (puntoDetalle != null) puntoDetalle = null else pantalla = null
+    BackHandler(enabled = puntoDetalle != null || pantalla != null || rutaPunto != null) {
+        when {
+            rutaPunto != null -> rutaPunto = null
+            puntoDetalle != null -> puntoDetalle = null
+            else -> pantalla = null
+        }
     }
 
     Surface(
@@ -77,7 +83,16 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                             reportePrevio = p
                             puntoDetalle = null
                             tab = Tab.Reportar
+                        },
+                        onVerRuta = {
+                            rutaPunto = puntoDetalle
+                            puntoDetalle = null
                         }
+                    )
+                    rutaPunto != null -> RutaScreen(
+                        repo = repo,
+                        punto = rutaPunto!!,
+                        onBack = { rutaPunto = null }
                     )
                     pantalla == "ayuda" -> AyudaScreen(onBack = { pantalla = null })
                     pantalla == "config" -> ConfigScreen(
@@ -111,7 +126,7 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                     }
                 }
             }
-            if (puntoDetalle == null && pantalla == null) {
+            if (puntoDetalle == null && pantalla == null && rutaPunto == null) {
                 NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(

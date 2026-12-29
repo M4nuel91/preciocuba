@@ -8,12 +8,16 @@ import org.json.JSONObject
  * Repositorio local-first: todos los datos viven en el dispositivo
  * (SharedPreferences + JSON, sin dependencias externas). La app es 100% funcional
  * sin backend; la sincronizacion via API REST es opcional y configurable.
+ *
+ * Ademmas de los puntos de precio, guarda los productos creados por el usuario.
  */
 class PrecioRepository(context: Context) {
 
     private val prefs = context.getSharedPreferences("preciocuba", Context.MODE_PRIVATE)
 
-    val productos: List<Producto> = ProductosCatalogo.lista
+    /** Catalogo base + productos creados por el usuario (persistidos). */
+    var productos: List<Producto> = ProductosCatalogo.lista + cargarPersonalizados()
+        private set
 
     var puntos: List<PuntoPrecio> = emptyList()
         private set
@@ -43,6 +47,54 @@ class PrecioRepository(context: Context) {
         alertas = parseAlertas(prefs.getString("alertas", null))
     }
 
+    /** Busca un producto en el catalogo base o en los personalizados. */
+    fun productoPorId(id: String): Producto = productos.firstOrNull { it.id == id }
+        ?: Producto(id = id, nombre = id, categoria = "Personalizado", unidadDefault = "unidad")
+
+    /** Agrega un producto nuevo creado por el usuario y lo persiste. */
+    fun agregarProducto(nombre: String, categoria: String, unidad: String): Producto {
+        val nuevo = Producto(
+            id = "custom_${System.currentTimeMillis()}",
+            nombre = nombre.trim(),
+            categoria = categoria,
+            unidadDefault = unidad
+        )
+        productos = productos + nuevo
+        guardarPersonalizados()
+        return nuevo
+    }
+
+    private fun cargarPersonalizados(): List<Producto> {
+        val json = prefs.getString("productos_custom", null) ?: return emptyList()
+        val lista = ArrayList<Producto>()
+        val array = JSONArray(json)
+        for (i in 0 until array.length()) {
+            val o = array.getJSONObject(i)
+            lista.add(
+                Producto(
+                    id = o.getString("id"),
+                    nombre = o.getString("nombre"),
+                    categoria = o.getString("categoria"),
+                    unidadDefault = o.getString("unidadDefault")
+                )
+            )
+        }
+        return lista
+    }
+
+    private fun guardarPersonalizados() {
+        val array = JSONArray()
+        for (p in productos.filter { it.id.startsWith("custom_") }) {
+            array.put(JSONObject().apply {
+                put("id", p.id)
+                put("nombre", p.nombre)
+                put("categoria", p.categoria)
+                put("unidadDefault", p.unidadDefault)
+            })
+        }
+        prefs.edit().putString("productos_custom", array.toString()).apply()
+    }
+
     fun reportar(punto: PuntoPrecio) {
         puntos = puntos + punto
         guardarPuntos()
@@ -62,30 +114,25 @@ class PrecioRepository(context: Context) {
             .sortedByDescending { it.timestamp }
     }
 
-    data class Stats(val minimo: Double?, val promedio: Double?, val maximo: Double?, val conteo: Int)
+    /** Historial de un producto (opcionalmente por municipio), ordenado asc. */
+    fun historial(productoId: String, municipio: String? = null): List<PuntoPrecio> =
+        puntos.filter { it.productoId == productoId && (municipio == null || it.municipio == municipio) }
+            .sortedBy { it.timestamp }
+
+    /** Variacion (sube/baja) entre el ultimo y el penultimo reporte; null si no hay dos. */
+    fun variacionActual(productoId: String, municipio: String? = null): Pair<Double, Double?>? =
+        variacionPrecio(historial(productoId, municipio))
 
     /** Precio mas bajo, promedio y mas alto de las ultimas 24 horas. */
-    fun estadisticas(productoId: String): Stats {
+    fun estadisticas(productoId: String): StatsResumen {
         val limite = System.currentTimeMillis() - DIA_REPO
         val valores = puntos.filter { it.productoId == productoId && it.timestamp >= limite }.map { it.precio }
-        return if (valores.isEmpty()) Stats(null, null, null, 0)
-        else Stats(valores.min(), valores.average(), valores.max(), valores.size)
+        return calcularStats(valores)
     }
 
     /** Promedio por dia para los ultimos [dias] dias; null cuando no hay reportes. */
-    fun tendencia(productoId: String, dias: Int = 7): List<Double?> {
-        val ahora = System.currentTimeMillis()
-        val resultado = ArrayList<Double?>(dias)
-        for (i in dias - 1 downTo 0) {
-            val inicio = ahora - (i + 1) * DIA_REPO
-            val fin = ahora - i * DIA_REPO
-            val valores = puntos
-                .filter { it.productoId == productoId && it.timestamp >= inicio && it.timestamp < fin }
-                .map { it.precio }
-            resultado.add(if (valores.isEmpty()) null else valores.average())
-        }
-        return resultado
-    }
+    fun tendencia(productoId: String, dias: Int = 7): List<Double?> =
+        promediosPorDia(puntos, productoId, dias, System.currentTimeMillis())
 
     fun guardarAlerta(productoId: String, umbral: Double) {
         alertas = alertas + Alerta(
@@ -112,7 +159,7 @@ class PrecioRepository(context: Context) {
         prefs.edit().putString("modo_oscuro", modo).apply()
     }
 
-    /** Borra los reportes guardados y restaura los datos semilla. */
+    /** Borra los reportes guardados y restaura los datos semilla actualizados. */
     fun borrarCache() {
         prefs.edit().remove("puntos").apply()
         puntos = datosSemilla()

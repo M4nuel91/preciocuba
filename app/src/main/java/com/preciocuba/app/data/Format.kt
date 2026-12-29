@@ -1,6 +1,7 @@
 package com.preciocuba.app.data
 
 import java.util.Locale
+import kotlin.math.abs
 
 /** Nivel de actualidad de un reporte de precio. */
 enum class Frescura { FRESCA, MEDIA }
@@ -37,4 +38,18 @@ fun horaRelativa(timestamp: Long, ahora: Long = System.currentTimeMillis()): Str
         dias <= 1 -> "ayer"
         else -> "hace $dias días"
     }
+}
+
+/**
+ * Texto de variacion entre dos reportes: muestra flecha de sube/baja,
+ * la diferencia en CUP en valor absoluto y el porcentaje.
+ */
+fun formatoVariacion(diferencia: Double, porcentaje: Double?): String {
+    val flecha = when {
+        diferencia > 0 -> "▲"
+        diferencia < 0 -> "▼"
+        else -> "＝"
+    }
+    val pct = porcentaje?.let { String.format(Locale.US, "%.1f%%", abs(it)) } ?: "—"
+    return "$flecha ${formatoPrecio(abs(diferencia))} CUP ($pct)"
 }

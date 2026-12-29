@@ -1,5 +1,10 @@
 package com.preciocuba.app.ui.screens
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import android.location.Location
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -33,11 +38,11 @@ import com.preciocuba.app.R
 import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
-import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.frescuraDe
 import com.preciocuba.app.data.formatoPrecio
 import com.preciocuba.app.data.horaRelativa
 import com.preciocuba.app.ui.components.BotonMiUbicacion
+import com.preciocuba.app.ui.components.HeaderMarca
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -51,7 +56,8 @@ private data class GrupoMapa(val centro: GeoPoint, val puntos: List<PuntoPrecio>
 
 /**
  * Mapa interactivo con OpenStreetMap (osmdroid). El marcador mas barato se
- * destaca en verde; al alejar el mapa los puntos se agrupan en clusters.
+ * destaca en verde; al alejar el mapa los puntos se agrupan en clusters
+ * con el contador de precios dentro del circulo.
  */
 @Composable
 fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
@@ -95,6 +101,7 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
+        HeaderMarca("Mapa de precios", "El más barato cerca de ti")
         LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             item {
                 FilterChip(
@@ -130,7 +137,7 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
             }
             Text("Precio máx.:", style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(4.dp))
-            listOf(100.0 to "100", 300.0 to "300", 600.0 to "600").forEach { (valor, etiqueta) ->
+            listOf(100.0 to "100", 300.0 to "300", 600.0 to "600", 1000.0 to "1000", 4000.0 to "4000").forEach { (valor, etiqueta) ->
                 FilterChip(
                     selected = precioMax == valor,
                     onClick = { precioMax = if (precioMax == valor) null else valor },
@@ -153,7 +160,7 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
                 Column(Modifier.padding(12.dp)) {
                     Text("El más barato cerca de ti", style = MaterialTheme.typography.labelMedium)
                     Text(
-                        "${ProductosCatalogo.porId(masBarato.productoId).nombre}: " +
+                        "${repo.productoPorId(masBarato.productoId).nombre}: " +
                             "${formatoPrecio(masBarato.precio)} CUP / ${masBarato.unidad}",
                         style = MaterialTheme.typography.titleMedium
                     )
@@ -195,7 +202,6 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
                     grupos.forEach { grupo ->
                         val marker = Marker(map)
                         marker.position = grupo.centro
-                        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                         if (grupo.puntos.size == 1) {
                             val p = grupo.puntos.first()
                             val esMasBarato = masBarato?.id == p.id
@@ -209,8 +215,9 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
                                     }
                                 )
                             )
+                            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                             marker.title =
-                                "${ProductosCatalogo.porId(p.productoId).nombre}: " +
+                                "${repo.productoPorId(p.productoId).nombre}: " +
                                     "${formatoPrecio(p.precio)} CUP / ${p.unidad}"
                             marker.snippet = "${p.nombrePunto}\n${horaRelativa(p.timestamp)}"
                             marker.setOnMarkerClickListener { m, _ ->
@@ -220,7 +227,8 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
                                 } else false
                             }
                         } else {
-                            marker.setIcon(context.getDrawable(R.drawable.ic_pin_cluster))
+                            marker.setIcon(clusterIcon(context, grupo.puntos.size))
+                            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             marker.title = "${grupo.puntos.size} puntos de precio"
                             marker.snippet = "Toca para acercar el mapa"
                             marker.setOnMarkerClickListener { m, _ ->
@@ -246,6 +254,25 @@ fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
             )
         }
     }
+}
+
+/** Icono de cluster dibujado en runtime con el número de puntos dentro. */
+private fun clusterIcon(context: Context, cantidad: Int): BitmapDrawable {
+    val tamano = 120
+    val bitmap = Bitmap.createBitmap(tamano, tamano, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.style = Paint.Style.FILL
+    paint.color = android.graphics.Color.parseColor("#1B5E20")
+    canvas.drawCircle(60f, 60f, 56f, paint)
+    paint.color = android.graphics.Color.parseColor("#FFB300")
+    canvas.drawCircle(60f, 60f, 44f, paint)
+    paint.color = android.graphics.Color.parseColor("#1B5E20")
+    paint.textSize = 48f
+    paint.textAlign = Paint.Align.CENTER
+    paint.isFakeBoldText = true
+    canvas.drawText(cantidad.toString(), 60f, 60f + paint.textSize / 3, paint)
+    return BitmapDrawable(context.resources, bitmap)
 }
 
 private fun distanciaEnMetros(a: GeoPoint, b: GeoPoint): Float {

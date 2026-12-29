@@ -44,6 +44,12 @@ import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.UbicacionesCuba
 import com.preciocuba.app.data.formatoPrecio
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.preciocuba.app.ui.components.HeaderMarca
 import com.preciocuba.app.ui.components.MenuFila
 import com.preciocuba.app.ui.components.PaywallDialog
 import com.preciocuba.app.ui.components.SelectField
@@ -66,7 +72,7 @@ fun PerfilScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Perfil", style = MaterialTheme.typography.headlineMedium)
+        HeaderMarca("Perfil", "Tu municipio y tus preferencias")
         Spacer(Modifier.padding(vertical = 8.dp))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
@@ -246,6 +252,31 @@ fun ConfigScreen(
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("Ubicación", style = MaterialTheme.typography.titleLarge)
+        val context = LocalContext.current
+        var permisoConcedido by remember {
+            mutableStateOf(
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                    == PackageManager.PERMISSION_GRANTED
+            )
+        }
+        val launcherPermiso = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { concedido -> permisoConcedido = concedido }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (permisoConcedido) "Permiso de ubicación: concedido"
+                else "Permiso de ubicación: no concedido",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            if (!permisoConcedido) {
+                Button(onClick = { launcherPermiso.launch(Manifest.permission.ACCESS_FINE_LOCATION) }) {
+                    Text("Conceder")
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("Datos", style = MaterialTheme.typography.titleLarge)
         Text(
             "Los precios se guardan solo en este dispositivo (caché offline).",
@@ -277,7 +308,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.0 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.1 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +
