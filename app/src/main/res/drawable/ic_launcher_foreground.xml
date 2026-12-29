@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Moneda ambar con barras de precio verde: identidad de PrecioCuba. -->
+    <path
+        android:fillColor="#FFFFB300"
+        android:pathData="M54,26 a28,28 0 1,0 0.1,0 z" />
+    <path
+        android:fillColor="#FF1B5E20"
+        android:pathData="M40,58 h6 v14 h-6 z M51,48 h6 v24 h-6 z M62,40 h6 v32 h-6 z" />
+</vector>

@@ -1,0 +1,131 @@
+package com.preciocuba.app.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import com.preciocuba.app.data.PuntoPrecio
+import com.preciocuba.app.data.PrecioRepository
+import com.preciocuba.app.ui.screens.AcercaScreen
+import com.preciocuba.app.ui.screens.ConfigScreen
+import com.preciocuba.app.ui.screens.DetalleScreen
+import com.preciocuba.app.ui.screens.AyudaScreen
+import com.preciocuba.app.ui.screens.MapScreen
+import com.preciocuba.app.ui.screens.PerfilScreen
+import com.preciocuba.app.ui.screens.ReportScreen
+import com.preciocuba.app.ui.screens.SearchScreen
+
+/** Secciones de la barra inferior. */
+enum class Tab(val titulo: String, val icono: ImageVector) {
+    Mapa("Mapa", Icons.Filled.LocationOn),
+    Buscar("Buscar", Icons.Filled.Search),
+    Reportar("Reportar", Icons.Filled.Add),
+    Perfil("Perfil", Icons.Filled.Person)
+}
+
+/** Navegacion principal: 4 pestañas + detalle, ayuda, configuracion y acerca de. */
+@Composable
+fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
+    val context = LocalContext.current
+    var tab by remember { mutableStateOf(Tab.Mapa) }
+    var puntoDetalle by remember { mutableStateOf<PuntoPrecio?>(null) }
+    var pantalla by remember { mutableStateOf<String?>(null) }
+    var reportePrevio by remember { mutableStateOf<PuntoPrecio?>(null) }
+
+    fun toast(mensaje: String) {
+        Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+    }
+
+    BackHandler(enabled = puntoDetalle != null || pantalla != null) {
+        if (puntoDetalle != null) puntoDetalle = null else pantalla = null
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    puntoDetalle != null -> DetalleScreen(
+                        repo = repo,
+                        punto = puntoDetalle!!,
+                        onBack = { puntoDetalle = null },
+                        onActualizar = { p ->
+                            reportePrevio = p
+                            puntoDetalle = null
+                            tab = Tab.Reportar
+                        }
+                    )
+                    pantalla == "ayuda" -> AyudaScreen(onBack = { pantalla = null })
+                    pantalla == "config" -> ConfigScreen(
+                        repo = repo,
+                        modoOscuro = modoOscuro,
+                        onBack = { pantalla = null },
+                        onBorrarCache = {
+                            repo.borrarCache()
+                            toast("Caché restaurada con datos semilla")
+                        }
+                    )
+                    pantalla == "acerca" -> AcercaScreen(onBack = { pantalla = null })
+                    else -> when (tab) {
+                        Tab.Mapa -> MapScreen(repo, onPuntoClick = { puntoDetalle = it })
+                        Tab.Buscar -> SearchScreen(repo, onPuntoClick = { puntoDetalle = it })
+                        Tab.Reportar -> ReportScreen(
+                            repo = repo,
+                            previo = reportePrevio,
+                            onDone = {
+                                reportePrevio = null
+                                tab = Tab.Mapa
+                                toast("Precio reportado. ¡Gracias por compartir!")
+                            }
+                        )
+                        Tab.Perfil -> PerfilScreen(
+                            repo = repo,
+                            onAyuda = { pantalla = "ayuda" },
+                            onConfig = { pantalla = "config" },
+                            onAcerca = { pantalla = "acerca" }
+                        )
+                    }
+                }
+            }
+            if (puntoDetalle == null && pantalla == null) {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = {
+                                tab = t
+                                if (t != Tab.Reportar) reportePrevio = null
+                            },
+                            icon = { Icon(t.icono, contentDescription = t.titulo) },
+                            label = { Text(t.titulo) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

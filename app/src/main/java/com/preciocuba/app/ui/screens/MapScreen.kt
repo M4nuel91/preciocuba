@@ -1,0 +1,255 @@
+package com.preciocuba.app.ui.screens
+
+import android.location.Location
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.preciocuba.app.R
+import com.preciocuba.app.data.Frescura
+import com.preciocuba.app.data.PuntoPrecio
+import com.preciocuba.app.data.PrecioRepository
+import com.preciocuba.app.data.ProductosCatalogo
+import com.preciocuba.app.data.frescuraDe
+import com.preciocuba.app.data.formatoPrecio
+import com.preciocuba.app.data.horaRelativa
+import com.preciocuba.app.ui.components.BotonMiUbicacion
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import kotlin.math.floor
+
+private data class GrupoMapa(val centro: GeoPoint, val puntos: List<PuntoPrecio>)
+
+/**
+ * Mapa interactivo con OpenStreetMap (osmdroid). El marcador mas barato se
+ * destaca en verde; al alejar el mapa los puntos se agrupan en clusters.
+ */
+@Composable
+fun MapScreen(repo: PrecioRepository, onPuntoClick: (PuntoPrecio) -> Unit) {
+    val context = LocalContext.current
+    var productoFiltro by remember { mutableStateOf<String?>(null) }
+    var distanciaMax by remember { mutableStateOf<Double?>(null) }
+    var precioMax by remember { mutableStateOf<Double?>(null) }
+    var zoom by remember { mutableFloatStateOf(15f) }
+    var centroMapa by remember { mutableStateOf(GeoPoint(23.1136, -82.3666)) }
+    var referencia by remember { mutableStateOf<GeoPoint?>(null) }
+    var centroAplicado by remember { mutableStateOf<GeoPoint?>(null) }
+
+    val puntosBase = repo.puntosVisibles(productoFiltro)
+    val referenciaEfectiva = referencia ?: centroMapa
+    val puntosFiltrados = puntosBase.filter { p ->
+        val okPrecio = precioMax == null || p.precio <= precioMax!!
+        val okDistancia = if (distanciaMax == null) true else
+            distanciaEnMetros(referenciaEfectiva, GeoPoint(p.latitud, p.longitud)) <= distanciaMax!!
+        okPrecio && okDistancia
+    }
+    val masBarato = puntosFiltrados.minByOrNull { it.precio }
+
+    // Clustering segun el zoom: celdas geograficas mas grandes al alejar.
+    val celda = when {
+        zoom < 12f -> 0.08
+        zoom < 14f -> 0.03
+        zoom < 16f -> 0.01
+        else -> 0.0
+    }
+    val grupos: List<GrupoMapa> = if (celda == 0.0) {
+        puntosFiltrados.map { GrupoMapa(GeoPoint(it.latitud, it.longitud), listOf(it)) }
+    } else {
+        puntosFiltrados.groupBy { p ->
+            "${floor(p.latitud / celda)}|${floor(p.longitud / celda)}"
+        }.values.map { lista ->
+            GrupoMapa(
+                GeoPoint(lista.map { it.latitud }.average(), lista.map { it.longitud }.average()),
+                lista
+            )
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+            item {
+                FilterChip(
+                    selected = productoFiltro == null,
+                    onClick = { productoFiltro = null },
+                    label = { Text("Todos") }
+                )
+            }
+            items(repo.productos, key = { it.id }) { prod ->
+                FilterChip(
+                    selected = productoFiltro == prod.id,
+                    onClick = { productoFiltro = if (productoFiltro == prod.id) null else prod.id },
+                    label = { Text(prod.nombre) }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Distancia:", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(4.dp))
+            listOf(500.0 to "500 m", 1000.0 to "1 km", 3000.0 to "3 km").forEach { (valor, etiqueta) ->
+                FilterChip(
+                    selected = distanciaMax == valor,
+                    onClick = { distanciaMax = if (distanciaMax == valor) null else valor },
+                    label = { Text(etiqueta) }
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text("Precio máx.:", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(4.dp))
+            listOf(100.0 to "100", 300.0 to "300", 600.0 to "600").forEach { (valor, etiqueta) ->
+                FilterChip(
+                    selected = precioMax == valor,
+                    onClick = { precioMax = if (precioMax == valor) null else valor },
+                    label = { Text("$etiqueta CUP") }
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+
+        if (masBarato != null) {
+            val distancia = distanciaEnMetros(
+                referenciaEfectiva, GeoPoint(masBarato.latitud, masBarato.longitud)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("El más barato cerca de ti", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "${ProductosCatalogo.porId(masBarato.productoId).nombre}: " +
+                            "${formatoPrecio(masBarato.precio)} CUP / ${masBarato.unidad}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "${masBarato.nombrePunto} · a ${distancia.toInt()} m · " +
+                            horaRelativa(masBarato.timestamp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { ctx ->
+                    MapView(ctx).apply {
+                        setTileSource(TileSourceFactory.MAPNIK)
+                        setMultiTouchControls(true)
+                        controller.setZoom(15.0)
+                        controller.setCenter(centroMapa)
+                        addMapListener(object : MapListener {
+                            override fun onScroll(event: ScrollEvent): Boolean = false
+                            override fun onZoom(event: ZoomEvent): Boolean {
+                                zoom = this@apply.zoomLevelDouble.toFloat()
+                                return false
+                            }
+                        })
+                        onResume()
+                    }
+                },
+                onRelease = { it.onPause() },
+                update = { map ->
+                    if (centroAplicado != centroMapa) {
+                        map.controller.setCenter(centroMapa)
+                        centroAplicado = centroMapa
+                    }
+                    map.overlays.removeAll { it is Marker }
+                    grupos.forEach { grupo ->
+                        val marker = Marker(map)
+                        marker.position = grupo.centro
+                        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        if (grupo.puntos.size == 1) {
+                            val p = grupo.puntos.first()
+                            val esMasBarato = masBarato?.id == p.id
+                            val fresca = frescuraDe(p.timestamp) == Frescura.FRESCA
+                            marker.setIcon(
+                                context.getDrawable(
+                                    when {
+                                        esMasBarato -> R.drawable.ic_pin_cheap
+                                        fresca -> R.drawable.ic_pin_normal
+                                        else -> R.drawable.ic_pin_stale
+                                    }
+                                )
+                            )
+                            marker.title =
+                                "${ProductosCatalogo.porId(p.productoId).nombre}: " +
+                                    "${formatoPrecio(p.precio)} CUP / ${p.unidad}"
+                            marker.snippet = "${p.nombrePunto}\n${horaRelativa(p.timestamp)}"
+                            marker.setOnMarkerClickListener { m, _ ->
+                                if (m === marker) {
+                                    onPuntoClick(p)
+                                    true
+                                } else false
+                            }
+                        } else {
+                            marker.setIcon(context.getDrawable(R.drawable.ic_pin_cluster))
+                            marker.title = "${grupo.puntos.size} puntos de precio"
+                            marker.snippet = "Toca para acercar el mapa"
+                            marker.setOnMarkerClickListener { m, _ ->
+                                if (m === marker) {
+                                    map.controller.setZoom((map.zoomLevelDouble + 3).coerceAtMost(19.0))
+                                    map.controller.setCenter(grupo.centro)
+                                    true
+                                } else false
+                            }
+                        }
+                        map.overlays.add(marker)
+                    }
+                    map.invalidate()
+                }
+            )
+            BotonMiUbicacion(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                onUbicacion = { lat, lng ->
+                    val geo = GeoPoint(lat, lng)
+                    referencia = geo
+                    centroMapa = geo
+                }
+            )
+        }
+    }
+}
+
+private fun distanciaEnMetros(a: GeoPoint, b: GeoPoint): Float {
+    val resultado = FloatArray(1)
+    Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, resultado)
+    return resultado[0]
+}
