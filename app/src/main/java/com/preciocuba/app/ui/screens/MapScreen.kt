@@ -84,7 +84,12 @@ fun MapScreen(
             distanciaEnMetros(referenciaEfectiva, GeoPoint(p.latitud, p.longitud)) <= distanciaMax!!
         okPrecio && okDistancia
     }
-    val masBarato = puntosFiltrados.minByOrNull { it.precio }
+    // El "mas barato" solo tiene sentido dentro de un producto seleccionado;
+    // con "Todos" se muestra el punto mas cercano en su lugar.
+    val masBarato = if (productoFiltro != null) puntosFiltrados.minByOrNull { it.precio } else null
+    val masCercano = puntosFiltrados.minByOrNull {
+        distanciaEnMetros(referenciaEfectiva, GeoPoint(it.latitud, it.longitud))
+    }
 
     // Clustering segun el zoom: celdas geograficas mas grandes al alejar.
     val celda = when {
@@ -156,9 +161,10 @@ fun MapScreen(
             }
         }
 
-        if (masBarato != null) {
+        val destacado = masBarato ?: masCercano
+        if (destacado != null) {
             val distancia = distanciaEnMetros(
-                referenciaEfectiva, GeoPoint(masBarato.latitud, masBarato.longitud)
+                referenciaEfectiva, GeoPoint(destacado.latitud, destacado.longitud)
             )
             Card(
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -167,15 +173,19 @@ fun MapScreen(
                 )
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("El más barato cerca de ti", style = MaterialTheme.typography.labelMedium)
                     Text(
-                        "${repo.productoPorId(masBarato.productoId).nombre}: " +
-                            "${formatoPrecio(masBarato.precio)} CUP / ${masBarato.unidad}",
+                        if (masBarato != null) "El más barato de ${repo.productoPorId(masBarato.productoId).nombre} cerca de ti"
+                        else "Punto de precio más cercano",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        "${repo.productoPorId(destacado.productoId).nombre}: " +
+                            "${formatoPrecio(destacado.precio)} CUP / ${destacado.unidad}",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        "${masBarato.nombrePunto} · a ${distancia.toInt()} m · " +
-                            horaRelativa(masBarato.timestamp),
+                        "${destacado.nombrePunto} · a ${distancia.toInt()} m · " +
+                            horaRelativa(destacado.timestamp),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

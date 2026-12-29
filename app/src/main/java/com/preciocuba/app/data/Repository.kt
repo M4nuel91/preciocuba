@@ -31,6 +31,15 @@ class PrecioRepository(context: Context) {
     var municipioPreferido: String = prefs.getString("municipio", "Vedado") ?: "Vedado"
         private set
 
+    /** Timestamp de la ultima sincronizacion en la nube (0 = nunca). */
+    var ultimaSincronizacion: Long = prefs.getLong("ultima_sync", 0L)
+        private set
+
+    fun registrarSincronizacion(fecha: Long) {
+        ultimaSincronizacion = fecha
+        prefs.edit().putLong("ultima_sync", fecha).apply()
+    }
+
     /** "sistema" | "claro" | "oscuro" */
     var modoOscuro: String = prefs.getString("modo_oscuro", "sistema") ?: "sistema"
         private set
@@ -42,6 +51,12 @@ class PrecioRepository(context: Context) {
     private fun cargar() {
         val json = prefs.getString("puntos", null)
         puntos = if (json.isNullOrEmpty()) datosSemilla() else parsePuntos(json)
+        if (prefs.getInt("seed_version", 0) < SEED_VERSION) {
+            // Al actualizar la app, refresca los puntos semilla sin perder
+            // los reportes que haya hecho el usuario.
+            puntos = puntos.filter { !it.id.startsWith("semilla_") } + datosSemilla()
+            prefs.edit().putInt("seed_version", SEED_VERSION).apply()
+        }
         purgarAntiguos()
         guardarPuntos()
         alertas = parseAlertas(prefs.getString("alertas", null))
@@ -98,6 +113,18 @@ class PrecioRepository(context: Context) {
     fun reportar(punto: PuntoPrecio) {
         puntos = puntos + punto
         guardarPuntos()
+    }
+
+    /** Fusiona puntos de la nube con los locales (local-first). */
+    fun integrarRemotos(remotos: List<PuntoPrecio>, fechaSync: Long = System.currentTimeMillis()) {
+        puntos = mergePuntos(puntos, remotos)
+        purgarAntiguos()
+        guardarPuntos()
+        registrarSincronizacion(fechaSync)
+    }
+
+    fun integrarRemotosJson(jsonArray: String, fechaSync: Long = System.currentTimeMillis()) {
+        integrarRemotos(parsePuntos(jsonArray), fechaSync)
     }
 
     fun confirmar(puntoId: String) {
@@ -256,5 +283,6 @@ class PrecioRepository(context: Context) {
 
     private companion object {
         const val DIA_REPO = 24L * 3600_000L
+        const val SEED_VERSION = 2
     }
 }

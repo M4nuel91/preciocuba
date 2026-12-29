@@ -44,6 +44,7 @@ import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.UbicacionesCuba
 import com.preciocuba.app.data.formatoPrecio
+import com.preciocuba.app.data.horaRelativa
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -282,6 +283,12 @@ fun ConfigScreen(
             "Los precios se guardan solo en este dispositivo (caché offline).",
             style = MaterialTheme.typography.bodyMedium
         )
+        Text(
+            if (repo.ultimaSincronizacion > 0) "Última sincronización en la nube: ${horaRelativa(repo.ultimaSincronizacion)}"
+            else "Sin sincronización en la nube todavía",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Button(
             onClick = onBorrarCache,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -308,7 +315,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.2 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.3 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

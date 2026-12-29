@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Actualizador
+import com.preciocuba.app.data.Sincronizador
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.ui.screens.AcercaScreen
@@ -70,6 +71,11 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
         if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
             actualizacion = info
         }
+    }
+
+    // Sincroniza los precios de la nube (GitHub) con los locales al arrancar.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { Sincronizador.sincronizar(repo) }
     }
 
     fun toast(mensaje: String) {

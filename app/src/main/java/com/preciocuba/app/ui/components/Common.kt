@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -299,25 +300,30 @@ fun PaywallDialog(onDismiss: () -> Unit, onActivar: () -> Unit) {
 @Composable
 fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { concedido ->
-        if (concedido) obtenerUltimaUbicacion(context) { geo ->
-            geo?.let { onUbicacion(it.latitude, it.longitude) }
+    fun buscar() {
+        obtenerUltimaUbicacion(context) { geo ->
+            if (geo != null) {
+                onUbicacion(geo.latitude, geo.longitude)
+                Toast.makeText(context, "Ubicación actualizada", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    context,
+                    "No se pudo obtener tu ubicación. Activa los servicios de ubicación e inténtalo de nuevo.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido -> if (concedido) buscar() }
     IconButton(
         onClick = {
             val permiso = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACCESS_FINE_LOCATION
             )
-            if (permiso == PackageManager.PERMISSION_GRANTED) {
-                obtenerUltimaUbicacion(context) { geo ->
-                    geo?.let { onUbicacion(it.latitude, it.longitude) }
-                }
-            } else {
-                launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-            }
+            if (permiso == PackageManager.PERMISSION_GRANTED) buscar()
+            else launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         },
         modifier = modifier
     ) {
@@ -325,11 +331,6 @@ fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier =
     }
 }
 
-/**
- * Devuelve la ultima ubicacion conocida. Si no hay ninguna, solicita una
- * actualizacion unica de red durante un maximo de 10 segundos.
- * Requiere permiso de ubicacion concedido (el boton se encarga de pedirlo).
- */
 @SuppressLint("MissingPermission")
 internal fun obtenerUltimaUbicacion(context: Context, onResult: (GeoPoint?) -> Unit) {
     try {
@@ -340,6 +341,8 @@ internal fun obtenerUltimaUbicacion(context: Context, onResult: (GeoPoint?) -> U
             onResult(GeoPoint(ultima.latitude, ultima.longitude))
             return
         }
+        // Sin ultima ubicacion conocida: pedir actualizaciones de GPS y red
+        // (max 20 segundos) hasta obtener un fix.
         val handler = Handler(Looper.getMainLooper())
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -355,16 +358,19 @@ internal fun obtenerUltimaUbicacion(context: Context, onResult: (GeoPoint?) -> U
 
             override fun onProviderDisabled(provider: String) {}
         }
-        manager.requestLocationUpdates(
-            LocationManager.NETWORK_PROVIDER, 0L, 0f, listener, Looper.getMainLooper()
-        )
+        for (provider in listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)) {
+            try {
+                manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+            } catch (e: Exception) {
+            }
+        }
         handler.postDelayed({
             try {
                 manager.removeUpdates(listener)
             } catch (e: Exception) {
             }
             onResult(null)
-        }, 10_000)
+        }, 20_000)
     } catch (e: Exception) {
         onResult(null)
     }

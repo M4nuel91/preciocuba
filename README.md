@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.2.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.3.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,20 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.3
+
+- **Tarjeta de precio corregida**: el más barato ahora se calcula **por producto
+  seleccionado**; con "Todos" se muestra el **punto de precio más cercano**
+  (comparar CUP entre productos distintos no era significativo).
+- **Semilla versionada**: al actualizar la app, los precios semilla se refrescan solos
+  sin perder los reportes del usuario.
+- **GPS mejorado**: busca fix por GPS y por red hasta 20 segundos y avisa si no puede
+  obtener tu ubicación.
+- **Sincronización en la nube de solo lectura**: al arrancar, la app descarga
+  `datos/precios_compartidos.json` de GitHub y lo fusiona con los locales; Configuración
+  muestra la última sincronización.
+- 2 tests nuevos de fusión (11 tests en total).
 
 ## Novedades v1.2
 
@@ -33,6 +47,27 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 
 Manifest leído por la app: `URL_MANIFEST` en `data/Actualizacion.kt`
 (cámbialo a la rama `main` después de fusionar el PR).
+
+## Base de datos en la nube (análisis y estado actual)
+
+**Implementado en v1.3 — nube de solo lectura vía GitHub:** la app descarga
+`datos/precios_compartidos.json` al arrancar y lo fusiona con los puntos locales
+(local-first: por id manda el remoto, confirmaciones = máximo; >3 días se purga).
+Funciona offline con lo último sincronizado. Ideal para publicar precios de referencia
+actualizados por el mantenedor.
+
+**Para que los reportes de TODOS los usuarios se compartan (escritura bidireccional)
+se necesita un backend con API de escritura.** Opciones analizadas:
+
+- **A) Firebase Firestore**: tiempo real, persistencia offline incluida, plan gratis.
+  Requiere crear un proyecto en console.firebase.google.com y bajar `google-services.json`.
+- **B) Supabase (Postgres + REST + RLS)**: plan gratis, consumo sencillo desde Kotlin.
+  Requiere crear proyecto en supabase.com.
+- **C) Backend propio mínimo** (Node.js en Cloud Run o un VPS) con API REST; la capa
+  local-first de la app ya permite conectar un adaptador REST configurable.
+
+Recomendación: Firebase o Supabase. No se guardan tokens ni credenciales en la app;
+la clave de API vive en el cliente junto con reglas de seguridad (RLS) del lado servidor.
 
 ## Novedades v1.1
 
@@ -128,14 +163,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.2.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.3.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.2)
+- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.3)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil
