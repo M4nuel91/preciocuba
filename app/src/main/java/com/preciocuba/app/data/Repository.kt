@@ -40,6 +40,15 @@ class PrecioRepository(context: Context) {
         prefs.edit().putLong("ultima_sync", fecha).apply()
     }
 
+    /** CUP por 1 USD (precio de la calle); editable en Configuracion. */
+    var tasaCambio: Double = prefs.getFloat("tasa_cambio", 970f).toDouble()
+        private set
+
+    fun setTasaCambio(valor: Double) {
+        tasaCambio = valor
+        prefs.edit().putFloat("tasa_cambio", valor.toFloat()).apply()
+    }
+
     /** Timestamp de la ultima modificacion local (reportes, confirmaciones, sync). */
     var ultimaModificacion: Long = prefs.getLong("ultima_mod", 0L)
         private set
@@ -256,6 +265,8 @@ class PrecioRepository(context: Context) {
                 put("timestamp", p.timestamp)
                 put("confirmaciones", p.confirmaciones)
                 if (p.usuarioId != null) put("usuarioId", p.usuarioId)
+                if (p.monedaOriginal != null) put("monedaOriginal", p.monedaOriginal)
+                if (p.precioOriginal != null) put("precioOriginal", p.precioOriginal)
             })
         }
         return array
@@ -280,7 +291,9 @@ class PrecioRepository(context: Context) {
                     comunidad = o.getString("comunidad"),
                     timestamp = o.getLong("timestamp"),
                     confirmaciones = o.optInt("confirmaciones", 1),
-                    usuarioId = o.optString("usuarioId").ifEmpty { null }
+                    usuarioId = o.optString("usuarioId").ifEmpty { null },
+                    monedaOriginal = o.optString("monedaOriginal").ifEmpty { null },
+                    precioOriginal = o.optDouble("precioOriginal", Double.NaN).let { if (it.isNaN()) null else it }
                 )
             )
         }

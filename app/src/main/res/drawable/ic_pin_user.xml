@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="36dp"
-    android:height="36dp"
+    android:width="40dp"
+    android:height="40dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Punto "tu ubicacion": circulo azul con anillo blanco. -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,12m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <!-- Flecha de navegacion azul: "tu ubicacion" en el mapa. -->
     <path
         android:fillColor="#FF1565C0"
-        android:pathData="M12,12m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M2,21 L23,12 L2,3 L2,10 L17,12 L2,14 Z" />
 </vector>

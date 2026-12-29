@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.aplicarJitter
+import com.preciocuba.app.data.convertirAPesos
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
 import com.preciocuba.app.data.UbicacionesCuba
@@ -66,6 +67,7 @@ fun ReportScreen(repo: PrecioRepository, previo: PuntoPrecio?, onDone: () -> Uni
     var gpsPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var mostrarNuevo by remember { mutableStateOf(false) }
+    var moneda by remember { mutableStateOf("CUP") }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     fun continuar() {
@@ -100,12 +102,15 @@ fun ReportScreen(repo: PrecioRepository, previo: PuntoPrecio?, onDone: () -> Uni
             baseLng = coords.lng
         }
         val variacion = if (gpsPoint != null) 0.0 else 0.004
+        val (precioCUP, monedaOriginal) = convertirAPesos(valor, moneda, repo.tasaCambio)
         try {
             repo.reportar(
                 PuntoPrecio(
                     id = "punto_${System.currentTimeMillis()}",
                     productoId = productoId,
-                    precio = valor,
+                    precio = precioCUP,
+                    monedaOriginal = monedaOriginal,
+                    precioOriginal = if (monedaOriginal != null) valor else null,
                     unidad = unidad,
                     latitud = aplicarJitter(baseLat, variacion) { a, b -> Random.nextDouble(a, b) },
                     longitud = aplicarJitter(baseLng, variacion) { a, b -> Random.nextDouble(a, b) },
@@ -145,8 +150,8 @@ fun ReportScreen(repo: PrecioRepository, previo: PuntoPrecio?, onDone: () -> Uni
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(repo.productos, key = { it.id }) { prod ->
                         ProductCard(
@@ -184,11 +189,24 @@ fun ReportScreen(repo: PrecioRepository, previo: PuntoPrecio?, onDone: () -> Uni
                     OutlinedTextField(
                         value = precio,
                         onValueChange = { precio = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("Precio en CUP") },
+                        label = { Text(if (moneda == "USD") "Precio en USD" else "Precio en CUP") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    SelectField(
+                        label = "Moneda de pago",
+                        value = moneda,
+                        options = listOf("CUP", "USD"),
+                        onSelect = { moneda = it }
+                    )
+                    if (moneda == "USD") {
+                        Text(
+                            "Se convertirá a CUP con la tasa de cambio: ${formatoPrecio(repo.tasaCambio)} CUP por USD",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 8.dp))
                     SelectField(
                         label = "Unidad de medida",

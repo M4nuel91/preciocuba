@@ -34,6 +34,7 @@ import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.frescuraDe
 import com.preciocuba.app.data.formatoVariacion
 import com.preciocuba.app.data.horaRelativa
+import com.preciocuba.app.data.formatoPrecio
 import com.preciocuba.app.ui.components.FrescuraChip
 import com.preciocuba.app.ui.components.PrecioTexto
 
@@ -76,6 +77,14 @@ fun DetalleScreen(
                 )
                 Spacer(Modifier.padding(vertical = 8.dp))
                 PrecioTexto(punto.precio, punto.unidad)
+                if (punto.monedaOriginal == "USD" && punto.precioOriginal != null) {
+                    Text(
+                        "Original: ${formatoPrecio(punto.precioOriginal!!)} USD · tasa " +
+                            "${formatoPrecio(repo.tasaCambio)} CUP/USD",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 variacion?.let { (diferencia, porcentaje) ->
                     Text(
                         "Desde el reporte anterior: ${formatoVariacion(diferencia, porcentaje)}",

@@ -53,3 +53,10 @@ fun variacionPrecio(historial: List<PuntoPrecio>): Pair<Double, Double?>? {
     val diff = historial.last().precio - anterior
     return diff to (if (anterior == 0.0) null else diff / anterior * 100.0)
 }
+
+/**
+ * Convierte un precio a CUP. Si la moneda es USD lo multiplica por la tasa de
+ * cambio (precio de la calle) y devuelve la moneda original para mostrarla.
+ */
+fun convertirAPesos(precio: Double, moneda: String, tasaCambio: Double): Pair<Double, String?> =
+    if (moneda == "USD") precio * tasaCambio to "USD" else precio to null

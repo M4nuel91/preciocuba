@@ -22,7 +22,9 @@ data class PuntoPrecio(
     val comunidad: String,
     val timestamp: Long,
     val confirmaciones: Int = 1,
-    val usuarioId: String? = null
+    val usuarioId: String? = null,
+    val monedaOriginal: String? = null,
+    val precioOriginal: Double? = null
 )
 
 /** Usuario local opcional. No hay registro obligatorio. */

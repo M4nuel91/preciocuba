@@ -4,6 +4,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.preciocuba.app.data.PrecioRepository
@@ -303,9 +305,31 @@ fun ConfigScreen(
             Text("Borrar caché y restaurar datos semilla")
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("Tasa de cambio", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "CUP por 1 USD (precio de la calle). Se usa para convertir precios en USD a CUP.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        var tasaTexto by remember { mutableStateOf(repo.tasaCambio.toString()) }
+        OutlinedTextField(
+            value = tasaTexto,
+            onValueChange = { tasaTexto = it.filter { c -> c.isDigit() || c == '.' } },
+            label = { Text("CUP por USD") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = { repo.setTasaCambio(tasaTexto.toDoubleOrNull() ?: repo.tasaCambio) },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) {
+            Text("Guardar tasa de cambio")
+        }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("Nube (sincronización bidireccional)", style = MaterialTheme.typography.titleLarge)
         Text(
-            "JSON único en la nube con Supabase. Si no configuras, se usa la nube de GitHub de solo lectura.",
+            "Opcional: para compartir tus precios con otros usuarios usa un JSON único en la nube (Supabase). Si lo dejas vacío, la app usa la nube de GitHub automáticamente, sin configuración.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -316,14 +340,14 @@ fun ConfigScreen(
         OutlinedTextField(
             value = nubeUrl,
             onValueChange = { nubeUrl = it },
-            label = { Text("URL de Supabase") },
+            label = { Text("URL del proyecto (ej. https://xxxx.supabase.co)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = nubeKey,
             onValueChange = { nubeKey = it },
-            label = { Text("Anon key") },
+            label = { Text("Anon key (clave pública)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -376,7 +400,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.5 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.6 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

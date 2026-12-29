@@ -2,6 +2,7 @@ package com.preciocuba.app
 
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.aplicarJitter
+import com.preciocuba.app.data.convertirAPesos
 import com.preciocuba.app.data.calcularStats
 import com.preciocuba.app.data.promediosPorDia
 import com.preciocuba.app.data.variacionPrecio
@@ -96,5 +97,19 @@ class CalculationsTest {
     fun jitterConVariacionUsaElGenerador() {
         val resultado = aplicarJitter(23.5, 0.004) { a, b -> (a + b) / 2 }
         assertEquals(23.5, resultado, 0.0001)
+    }
+
+    @Test
+    fun conversionUsdACup() {
+        val (cup, original) = convertirAPesos(100.0, "USD", 970.0)
+        assertEquals(97000.0, cup, 0.001)
+        assertEquals("USD", original)
+    }
+
+    @Test
+    fun conversionCupNoCambia() {
+        val (cup, original) = convertirAPesos(500.0, "CUP", 970.0)
+        assertEquals(500.0, cup, 0.001)
+        assertEquals(null, original)
     }
 }

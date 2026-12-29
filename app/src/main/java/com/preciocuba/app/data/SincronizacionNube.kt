@@ -86,6 +86,8 @@ object SupabaseNube {
                 put("timestamp", p.timestamp)
                 put("confirmaciones", p.confirmaciones)
                 if (p.usuarioId != null) put("usuarioId", p.usuarioId)
+                if (p.monedaOriginal != null) put("monedaOriginal", p.monedaOriginal)
+                if (p.precioOriginal != null) put("precioOriginal", p.precioOriginal)
             })
         }
         return JSONObject().put("actualizado", ts).put("puntos", array)
@@ -110,7 +112,9 @@ object SupabaseNube {
                     comunidad = o.getString("comunidad"),
                     timestamp = o.getLong("timestamp"),
                     confirmaciones = o.optInt("confirmaciones", 1),
-                    usuarioId = o.optString("usuarioId").ifEmpty { null }
+                    usuarioId = o.optString("usuarioId").ifEmpty { null },
+                    monedaOriginal = o.optString("monedaOriginal").ifEmpty { null },
+                    precioOriginal = o.optDouble("precioOriginal", Double.NaN).let { if (it.isNaN()) null else it }
                 )
             )
         }
