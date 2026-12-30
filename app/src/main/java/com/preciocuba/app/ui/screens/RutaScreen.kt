@@ -37,6 +37,7 @@ import com.preciocuba.app.R
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.ui.components.BotonMiUbicacion
+import com.preciocuba.app.ui.components.CargandoBonito
 import com.preciocuba.app.ui.components.obtenerUltimaUbicacion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -106,7 +107,7 @@ fun RutaScreen(repo: PrecioRepository, punto: PuntoPrecio, onBack: () -> Unit) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             Column(Modifier.padding(12.dp)) {
                 when {
-                    cargando -> Text("Calculando ruta…")
+                    cargando -> CargandoBonito("Calculando ruta…")
                     resultado != null -> {
                         val r = resultado!!
                         val km = r.distanciaMetros?.let {

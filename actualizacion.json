@@ -1,6 +1,6 @@
 {
-  "versionName": "1.9",
-  "versionCode": 10,
-  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.9.apk",
-  "notas": "Arreglado el error de actualizacion: ahora la app explica que hacer si Android rechaza la instalacion\nEl perfil tiene un buscador con TODAS las localidades de Cuba (municipios, pueblos y barrios)\nNuevo boton \"Usar mi GPS\" para elegir tu ubicacion sin escribir\nTu ubicacion preferida se usa como referencia de distancias en el mapa"
+  "versionName": "1.10",
+  "versionCode": 11,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.10.apk",
+  "notas": "Arreglado el congelamiento: la busqueda de ubicaciones va en segundo plano y el GPS ya no redibuja todo el mapa\nAhora hay indicadores de carga bonitos al sincronizar, buscar, calcular ruta y descargar\nCada producto tiene su propio color e icono en el mapa y en los filtros\nAl seleccionar un producto el mapa muestra sus puntos incluso con el GPS activo"
 }

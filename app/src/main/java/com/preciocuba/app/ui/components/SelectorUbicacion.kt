@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,10 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.preciocuba.app.data.LocalidadesCuba
 import com.preciocuba.app.data.Localidad
+import com.preciocuba.app.ui.components.CargandoBonito
 
 /**
  * Selector de ubicacion del perfil. En vez de un desplegable limitado, abre un
@@ -54,7 +59,20 @@ fun SelectorUbicacion(
     var abierto by remember { mutableStateOf(false) }
     var texto by remember { mutableStateOf("") }
     var mensaje by remember { mutableStateOf<String?>(null) }
-    val resultados = remember(texto) { LocalidadesCuba.buscar(texto) }
+    var resultados by remember { mutableStateOf<List<Localidad>>(emptyList()) }
+    var buscando by remember { mutableStateOf(false) }
+
+    // La busqueda grande (16,000 localidades) va en segundo plano con un pequeño
+    // debounce, para que escribir no congele la pantalla.
+    LaunchedEffect(texto) {
+        buscando = true
+        val res = withContext(Dispatchers.IO) {
+            delay(150)
+            LocalidadesCuba.buscar(texto)
+        }
+        resultados = res
+        buscando = false
+    }
 
     fun seleccionar(localidad: Localidad) {
         onSelect(localidad)
@@ -164,8 +182,7 @@ fun SelectorUbicacion(
                     }
                     Text(
                         if (texto.isBlank()) {
-                            "Empieza por las más pobladas; escribe para filtrar las " +
-                                "${LocalidadesCuba.lista.size} localidades de Cuba."
+                            "Empieza por las más pobladas; escribe para filtrar las localidades de Cuba."
                         } else if (resultados.size >= 60) {
                             "Mostrando las 60 primeras: refina tu búsqueda."
                         } else {
@@ -175,7 +192,9 @@ fun SelectorUbicacion(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                    if (buscando) {
+                        CargandoBonito("Buscando localidades…")
+                    } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                         items(
                             resultados,
                             key = { "${it.nombre}|${it.provincia}|${it.lat}|${it.lng}" }

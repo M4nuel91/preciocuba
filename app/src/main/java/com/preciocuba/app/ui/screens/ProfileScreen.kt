@@ -59,6 +59,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.preciocuba.app.ui.components.HeaderMarca
+import com.preciocuba.app.ui.components.LineaCargando
 import com.preciocuba.app.ui.components.MenuFila
 import com.preciocuba.app.ui.components.PaywallDialog
 import com.preciocuba.app.ui.components.SelectorUbicacion
@@ -333,6 +334,7 @@ fun ConfigScreen(
         var nubeUrl by remember { mutableStateOf(repo.supabaseUrl) }
         var nubeKey by remember { mutableStateOf(repo.supabaseKey) }
         var estadoSync by remember { mutableStateOf("") }
+        var sincronizandoSync by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         OutlinedTextField(
             value = nubeUrl,
@@ -357,6 +359,7 @@ fun ConfigScreen(
             }
             Button(onClick = {
                 scope.launch {
+                    sincronizandoSync = true
                     estadoSync = withContext(Dispatchers.IO) {
                         if (nubeUrl.isBlank() || nubeKey.isBlank()) {
                             val r = Sincronizador.sincronizar(repo)
@@ -365,11 +368,13 @@ fun ConfigScreen(
                             SupabaseNube.sincronizar(repo, SupabaseNube.Config(nubeUrl, nubeKey)).mensaje
                         }
                     }
+                    sincronizandoSync = false
                 }
             }) {
                 Text("Sincronizar ahora")
             }
         }
+        if (sincronizandoSync) LineaCargando("Sincronizando…")
         if (estadoSync.isNotEmpty()) {
             Text(
                 estadoSync,
@@ -410,7 +415,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.9 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.10 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

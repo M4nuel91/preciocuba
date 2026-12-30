@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,18 +63,16 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.preciocuba.app.R
 import com.preciocuba.app.data.ActualizacionInfo
-import com.preciocuba.app.data.Frescura
 import com.preciocuba.app.data.Producto
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.UbicacionesCuba
-import com.preciocuba.app.data.frescuraDe
 import com.preciocuba.app.data.formatoPrecio
 import com.preciocuba.app.data.horaRelativa
 import com.preciocuba.app.ui.components.BotonMiUbicacion
 import com.preciocuba.app.ui.components.HeaderMarca
 import com.preciocuba.app.ui.components.SelectField
-import com.preciocuba.app.ui.components.colorCategoria
+import com.preciocuba.app.ui.components.colorProducto
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -116,6 +116,8 @@ fun MapScreen(
     var centroAplicado by remember { mutableStateOf<GeoPoint?>(null) }
     val mapHolder = remember { arrayOfNulls<MapView>(1) }
     val keyHolder = remember { arrayOfNulls<String>(1) }
+    val userMarkerHolder = remember { arrayOfNulls<Marker>(1) }
+    val filtroAjusteHolder = remember { arrayOfNulls<String?>(1) }
 
     LaunchedEffect(centroSolicitado) {
         centroSolicitado?.let { centroMapa = it }
@@ -160,6 +162,12 @@ fun MapScreen(
         }
     }
 
+    // Al elegir un producto, deja de seguir tu GPS para que el mapa muestre
+    // los puntos de ese producto en vez de recentrarse en ti.
+    LaunchedEffect(productoFiltro) {
+        if (productoFiltro != null) siguiendo = false
+    }
+
     val puntosBase = repo.puntosVisibles(productoFiltro)
     val referenciaEfectiva = referencia
         ?: repo.ubicacionLatitud?.let { lat ->
@@ -201,7 +209,7 @@ fun MapScreen(
         }
     }
     val markersKey = grupos.joinToString("|") { g -> g.puntos.joinToString(",") { it.id } } +
-        "|user:" + miUbicacion.toString() + "|dest:" + destacarPuntoId
+        "|dest:" + destacarPuntoId
 
     val filtrosActivos = listOf(
         provinciaFiltro != null, municipioFiltro != null, distanciaMax != null, precioMax != null
@@ -234,6 +242,16 @@ fun MapScreen(
                 FilterChip(
                     selected = productoFiltro == prod.id,
                     onClick = { onProductoFiltroChange(if (productoFiltro == prod.id) null else prod.id) },
+                    leadingIcon = {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .background(
+                                    colorProducto(repo.productos.indexOf(prod).coerceAtLeast(0)),
+                                    CircleShape
+                                )
+                        )
+                    },
                     label = { Text(prod.nombre) }
                 )
             }
@@ -334,6 +352,7 @@ fun MapScreen(
                     onRelease = {
                         it.onPause()
                         mapHolder[0] = null
+                        userMarkerHolder[0] = null
                     },
                     update = { map ->
                         if (centroAplicado != centroMapa) {
@@ -345,25 +364,25 @@ fun MapScreen(
                         // no en cada zoom: evita parpadeos y distorsiones.
                         if (keyHolder[0] != markersKey) {
                             map.overlays.removeAll { it is Marker }
+                            userMarkerHolder[0] = null
                             grupos.forEach { grupo ->
                                 val marker = Marker(map)
                                 marker.position = grupo.centro
                                 if (grupo.puntos.size == 1) {
                                     val p = grupo.puntos.first()
                                     val esMasBarato = masBarato?.id == p.id
-                                    val fresca = frescuraDe(p.timestamp) == Frescura.FRESCA
                                     if (p.id == destacarPuntoId) {
                                         marker.setIcon(context.getDrawable(R.drawable.ic_pin_destacado))
                                     } else {
+                                        val indice = repo.productos.indexOfFirst {
+                                            it.id == p.productoId
+                                        }
                                         marker.setIcon(
                                             productIcon(
                                                 context,
                                                 repo.productoPorId(p.productoId),
-                                                when {
-                                                    !fresca -> "gris"
-                                                    esMasBarato -> "verde"
-                                                    else -> "color"
-                                                }
+                                                colorProducto(indice.coerceAtLeast(0)),
+                                                esMasBarato
                                             )
                                         )
                                     }
@@ -393,35 +412,44 @@ fun MapScreen(
                                 }
                                 map.overlays.add(marker)
                             }
-                            // Marcador de "tu ubicacion" con signo propio.
-                            miUbicacion?.let { geo ->
-                                map.overlays.add(
-                                    Marker(map).apply {
-                                        position = geo
-                                        title = "Tu ubicación"
-                                        setIcon(context.getDrawable(R.drawable.ic_pin_user))
-                                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                                    }
-                                )
-                            }
                             keyHolder[0] = markersKey
-                            map.invalidate()
-                            // Al filtrar por producto, muestra TODAS sus puntos:
-                            // zoom al area de esos puntos en vez de quedarse en ti.
+                        }
+                        // Tu ubicacion se mueve sin redibujar los demas marcadores:
+                        // antes cada aktualizacion GPS redibujaba todos los iconos
+                        // (nuevos bitmaps) y el mapa se trababa.
+                        val um = userMarkerHolder[0]
+                        if (um == null) {
+                            miUbicacion?.let { geo ->
+                                val marker = Marker(map).apply {
+                                    position = geo
+                                    title = "Tu ubicación"
+                                    setIcon(context.getDrawable(R.drawable.ic_pin_user))
+                                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                }
+                                map.overlays.add(marker)
+                                userMarkerHolder[0] = marker
+                            }
+                        } else {
+                            miUbicacion?.let { um.position = it }
+                        }
+                        map.invalidate()
+                        // Al CAMBIAR el producto, ajusta el zoom una sola vez a sus
+                        // puntos (y a ti si estas localizado), sin pelearse con el GPS.
+                        if (filtroAjusteHolder[0] != productoFiltro) {
+                            filtroAjusteHolder[0] = productoFiltro
                             if (productoFiltro != null && puntosFiltrados.isNotEmpty()) {
                                 try {
                                     scrollFlag[0] = true
-                                    if (puntosFiltrados.size == 1) {
-                                        val p = puntosFiltrados.first()
+                                    val puntosGeo = puntosFiltrados.map {
+                                        GeoPoint(it.latitud, it.longitud)
+                                    }
+                                    val conUsuario = puntosGeo + listOfNotNull(miUbicacion)
+                                    if (conUsuario.size == 1) {
                                         map.controller.setZoom(16.0)
-                                        map.controller.setCenter(GeoPoint(p.latitud, p.longitud))
+                                        map.controller.setCenter(conUsuario.first())
                                     } else {
                                         map.zoomToBoundingBox(
-                                            BoundingBox.fromGeoPoints(
-                                                puntosFiltrados.map {
-                                                    GeoPoint(it.latitud, it.longitud)
-                                                }
-                                            ),
+                                            BoundingBox.fromGeoPoints(conUsuario),
                                             true, 120
                                         )
                                     }
@@ -564,24 +592,29 @@ private fun clusterIcon(context: Context, cantidad: Int): BitmapDrawable {
     return BitmapDrawable(context.resources, bitmap)
 }
 
-/** Icono de marcador por producto: circulo con color de categoria e inicial. */
-private fun productIcon(context: Context, producto: Producto, estado: String): BitmapDrawable {
+/** Icono de marcador por producto: color unico del producto e inicial. */
+private fun productIcon(
+    context: Context,
+    producto: Producto,
+    color: Color,
+    esMasBarato: Boolean
+): BitmapDrawable {
     val tamano = 96
     val bitmap = Bitmap.createBitmap(tamano, tamano, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.style = Paint.Style.FILL
-    paint.color = when (estado) {
-        "gris" -> android.graphics.Color.parseColor("#FF79746C")
-        "verde" -> android.graphics.Color.parseColor("#FF1B5E20")
-        else -> {
-            val c = colorCategoria(producto.categoria)
-            android.graphics.Color.rgb(
-                (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()
-            )
-        }
-    }
+    paint.color = android.graphics.Color.rgb(
+        (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt()
+    )
     canvas.drawCircle(48f, 48f, 44f, paint)
+    if (esMasBarato) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 8f
+        paint.color = android.graphics.Color.parseColor("#FFB300")
+        canvas.drawCircle(48f, 48f, 40f, paint)
+        paint.style = Paint.Style.FILL
+    }
     paint.color = android.graphics.Color.WHITE
     paint.textSize = 44f
     paint.textAlign = Paint.Align.CENTER

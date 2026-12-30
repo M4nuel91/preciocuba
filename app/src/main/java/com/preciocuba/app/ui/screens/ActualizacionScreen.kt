@@ -44,6 +44,7 @@ import androidx.core.content.FileProvider
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Actualizador
 import com.preciocuba.app.data.FirmasApk
+import com.preciocuba.app.ui.components.CargandoBonito
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,10 +217,11 @@ fun ActualizacionScreen(info: ActualizacionInfo, onBack: () -> Unit) {
         if (descargando || fraccion > 0f) {
             ProgressBarBonita(fraccion)
             Spacer(Modifier.padding(vertical = 8.dp))
-            Text(
-                if (descargando) "Descargando actualización…" else "Descarga completa",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            if (descargando) {
+                CargandoBonito("Descargando actualización…")
+            } else {
+                Text("Descarga completa", style = MaterialTheme.typography.bodyMedium)
+            }
         }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error)

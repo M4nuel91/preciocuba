@@ -42,6 +42,7 @@ import com.preciocuba.app.data.Sincronizador
 import com.preciocuba.app.data.SupabaseNube
 import com.preciocuba.app.data.PuntoPrecio
 import com.preciocuba.app.data.PrecioRepository
+import com.preciocuba.app.ui.components.LineaCargando
 import com.preciocuba.app.ui.screens.AcercaScreen
 import com.preciocuba.app.ui.screens.ActualizacionScreen
 import com.preciocuba.app.ui.screens.ConfigScreen
@@ -74,22 +75,30 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
     var reportePrevio by remember { mutableStateOf<PuntoPrecio?>(null) }
     var rutaPunto by remember { mutableStateOf<PuntoPrecio?>(null) }
     var actualizacion by remember { mutableStateOf<ActualizacionInfo?>(null) }
+    var verificando by remember { mutableStateOf(false) }
+    var sincronizando by remember { mutableStateOf(false) }
     var mapaProducto by remember { mutableStateOf<String?>(null) }
     var mapaCentro by remember { mutableStateOf<GeoPoint?>(null) }
     var destacarPuntoId by remember { mutableStateOf<String?>(null) }
 
-    // Detecta automaticamente si hay una version nueva publicada en GitHub
-    // (al abrir la app y al cambiar de seccion).
+    // Detecta automaticamente si hay una version nueva publicada en GitHub,
+    // como maximo una vez cada 5 minutos para no estar consultando de fondo.
     LaunchedEffect(tab) {
-        val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
-        if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
-            actualizacion = info
+        if (repo.puedeRevisarActualizacion()) {
+            verificando = true
+            val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
+            repo.marcarRevisionActualizacion()
+            if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
+                actualizacion = info
+            }
+            verificando = false
         }
     }
 
     // Sincroniza los precios con la nube al arrancar: Supabase (bidireccional)
     // si esta configurada, si no, GitHub de solo lectura.
     LaunchedEffect(Unit) {
+        sincronizando = true
         withContext(Dispatchers.IO) {
             if (repo.supabaseUrl.isNotBlank() && repo.supabaseKey.isNotBlank()) {
                 SupabaseNube.sincronizar(repo, SupabaseNube.Config(repo.supabaseUrl, repo.supabaseKey))
@@ -97,6 +106,7 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                 Sincronizador.sincronizar(repo)
             }
         }
+        sincronizando = false
     }
 
     fun toast(mensaje: String) {
@@ -115,13 +125,16 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
 
     fun revisarActualizacion() {
         scope.launch {
+            verificando = true
             val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
+            repo.marcarRevisionActualizacion()
             if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
                 actualizacion = info
                 toast("Nueva versión ${info.versionName} disponible")
             } else {
                 toast("Ya tienes la última versión")
             }
+            verificando = false
         }
     }
 
@@ -130,6 +143,8 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
         color = MaterialTheme.colorScheme.background
     ) {
         Column(Modifier.fillMaxSize()) {
+            if (sincronizando) LineaCargando("Sincronizando precios con la nube…")
+            if (verificando) LineaCargando("Buscando actualizaciones…")
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     puntoDetalle != null -> DetalleScreen(

@@ -20,6 +20,9 @@ object LocalidadesCuba {
 
     val lista: List<Localidad> by lazy { parsear() }
 
+    /** Nombres ya normalizados (sin acentos, minusculas): se calculan una sola vez. */
+    private val normalizados: List<String> by lazy { lista.map { normalizar(it.nombre) } }
+
     private fun parsear(): List<Localidad> {
         val salida = ArrayList<Localidad>(listaTotal)
         chunks.joinToString("\n").lineSequence().forEach { linea ->
@@ -48,13 +51,16 @@ object LocalidadesCuba {
     /** Busca por nombre sin importar acentos ni mayusculas. Texto vacio = mas pobladas. */
     fun buscar(texto: String, limite: Int = 60): List<Localidad> {
         val q = normalizar(texto.trim())
-        val base = if (q.isEmpty()) lista
-        else lista.filter { normalizar(it.nombre).contains(q) }
-        return base.sortedWith(
-            compareBy<Localidad> {
-                if (q.isNotEmpty() && normalizar(it.nombre).startsWith(q)) 0 else 1
-            }.thenByDescending { it.poblacion }
-        ).take(limite)
+        // Se ordena por indice con claves precalculadas: evitar normalizar en el
+        // comparador hace que escribir no congele la pantalla.
+        val indices = if (q.isEmpty()) lista.indices.toList()
+        else lista.indices.filter { normalizados[it].contains(q) }
+        val ordenados = indices.sortedWith(
+            compareBy<Int> {
+                if (q.isNotEmpty() && normalizados[it].startsWith(q)) 0 else 1
+            }.thenByDescending { lista[it].poblacion }
+        )
+        return ordenados.take(limite).map { lista[it] }
     }
 
     /** Localidad mas cercana a unas coordenadas. */

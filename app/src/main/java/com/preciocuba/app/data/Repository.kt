@@ -40,6 +40,19 @@ class PrecioRepository(context: Context) {
         prefs.edit().putLong("ultima_sync", fecha).apply()
     }
 
+    /** Ultima vez que la app consulto GitHub por una version nueva. */
+    var ultimaRevisionActualizacion: Long = prefs.getLong("rev_actualizacion", 0L)
+        private set
+
+    fun marcarRevisionActualizacion() {
+        ultimaRevisionActualizacion = System.currentTimeMillis()
+        prefs.edit().putLong("rev_actualizacion", ultimaRevisionActualizacion).apply()
+    }
+
+    /** Evita consultar GitHub en segundo plano en cada cambio de seccion. */
+    fun puedeRevisarActualizacion(intervaloMs: Long = 5 * 60 * 1000L): Boolean =
+        System.currentTimeMillis() - ultimaRevisionActualizacion >= intervaloMs
+
     /** CUP por 1 USD (precio de la calle); editable en Configuracion. */
     var tasaCambio: Double = prefs.getFloat("tasa_cambio", 970f).toDouble()
         private set

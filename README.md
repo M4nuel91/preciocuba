@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (2.0 MB)**: está en `apk/PrecioCuba-1.9.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (2.0 MB)**: está en `apk/PrecioCuba-1.10.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,14 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.10
+- **Arreglado el congelamiento**: la busqueda de localidades ya no se hace en el hilo principal (iba en segundo plano con un pequeño debounce) y el GPS del mapa ya no redibuja todos los iconos en cada actualizacion, que es lo que trababa la pantalla.
+- **Indicadores de carga bonitos** con el estilo de la app: al sincronizar precios, buscar actualizaciones, buscar localidades, calcular ruta, descargar la Actualizacion y obtener tu GPS.
+- La revision automatica de actualizaciones en GitHub ahora es como maximo **una vez cada 5 minutos** en vez de en cada cambio de seccion.
+- **Cada producto tiene su propio color e icono** en el mapa (circulo con su color y inicial; el mas barato lleva anillo ambar) y los filtros muestran el mismo punto de color.
+- **Al seleccionar un producto el mapa si muestra sus puntos**, incluso con el GPS activo: deja de seguirte automaticamente y ajusta el zoom a los puntos del producto (y a ti si estas localizado).
+- En Acerca de debe figurar "1.10" (versionCode 11).
 
 ## Novedades v1.9
 - **Arreglado el error "conflicto con un paquete" al actualizar**: la app ahora compara la firma de la APK descargada con la de la app instalada y, si son distintas, te explica con claridad que desinstales la versión anterior antes de instalar (antes mostraba solo el error genérico de Android).
@@ -251,14 +259,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.9.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.10.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (2.0 MB, release minificada y firmada, v1.9)
+- [x] APK **< 5 MB** (2.0 MB, release minificada y firmada, v1.10)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil

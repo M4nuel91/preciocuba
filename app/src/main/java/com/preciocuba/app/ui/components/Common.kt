@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -330,8 +332,11 @@ fun BotonMiUbicacion(
     activo: Boolean = false
 ) {
     val context = LocalContext.current
+    var cargando by remember { mutableStateOf(false) }
     fun buscar() {
+        cargando = true
         obtenerUltimaUbicacion(context) { geo ->
+            cargando = false
             if (geo != null) {
                 onUbicacion(geo.latitude, geo.longitude)
                 Toast.makeText(context, "Ubicación actualizada", Toast.LENGTH_SHORT).show()
@@ -361,7 +366,15 @@ fun BotonMiUbicacion(
         contentColor = if (activo) MaterialTheme.colorScheme.onSecondary
         else MaterialTheme.colorScheme.onPrimaryContainer
     ) {
-        Icon(Icons.Filled.LocationOn, contentDescription = "Usar mi ubicación actual")
+        if (cargando) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.5.dp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        } else {
+            Icon(Icons.Filled.LocationOn, contentDescription = "Usar mi ubicación actual")
+        }
     }
 }
 
@@ -415,5 +428,56 @@ fun MenuFila(
         )
         Spacer(Modifier.width(12.dp))
         Text(texto, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Linea compacta de carga para procesos en segundo plano (sincronizar, buscar). */
+@Composable
+fun LineaCargando(mensaje: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            mensaje,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Indicador de carga grande con el logo de la app, acorde al estilo visual. */
+@Composable
+fun CargandoBonito(mensaje: String = "Cargando…", modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(64.dp),
+                strokeWidth = 4.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primaryContainer
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = Color.Unspecified
+            )
+        }
+        Spacer(Modifier.padding(vertical = 8.dp))
+        Text(
+            mensaje,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
