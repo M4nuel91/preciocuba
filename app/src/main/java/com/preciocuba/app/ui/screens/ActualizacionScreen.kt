@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Actualizador
+import com.preciocuba.app.data.FirmasApk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,7 +115,8 @@ fun ProgressBarBonita(fraccion: Float, modifier: Modifier = Modifier) {
 /**
  * Pantalla de actualizacion: muestra las mejoras de la version nueva, descarga
  * la APK con barra de progreso (inicia sola al abrir) y abre el instalador de
- * Android. El usuario solo toca "Actualizar" una vez en el banner.
+ * Android. Antes de instalar compara las firmas: si la app instalada viene de
+ * otra llave, Android rechazaria la actualizacion y se le explica al usuario.
  */
 @Composable
 fun ActualizacionScreen(info: ActualizacionInfo, onBack: () -> Unit) {
@@ -123,10 +126,27 @@ fun ActualizacionScreen(info: ActualizacionInfo, onBack: () -> Unit) {
     var descargando by remember { mutableStateOf(false) }
     var archivoListo by remember { mutableStateOf<File?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var conflictoFirma by remember { mutableStateOf(false) }
+
+    fun abrirInstalador(archivo: File) {
+        try {
+            val uri = FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", archivo
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            error = "No se pudo abrir el instalador de Android."
+        }
+    }
 
     fun iniciarDescarga() {
         descargando = true
         error = null
+        conflictoFirma = false
         scope.launch {
             val archivo = File(context.filesDir, "actualizaciones/PrecioCuba-update.apk")
             archivo.parentFile.mkdirs()
@@ -150,20 +170,15 @@ fun ActualizacionScreen(info: ActualizacionInfo, onBack: () -> Unit) {
         iniciarDescarga()
     }
 
-    // Al terminar la descarga se abre el instalador del sistema automaticamente.
+    // Al terminar la descarga se compara la firma de la APK con la de la app
+    // instalada: si son distintas, Android rechazaria la actualizacion, asi que
+    // se explica el problema y los pasos a seguir antes de abrir el instalador.
     LaunchedEffect(archivoListo) {
         archivoListo?.let { archivo ->
-            try {
-                val uri = FileProvider.getUriForFile(
-                    context, "${context.packageName}.fileprovider", archivo
-                )
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                error = "No se pudo abrir el instalador de Android."
+            if (FirmasApk.mismaFirma(context, archivo) == false) {
+                conflictoFirma = true
+            } else {
+                abrirInstalador(archivo)
             }
         }
     }
@@ -208,6 +223,45 @@ fun ActualizacionScreen(info: ActualizacionInfo, onBack: () -> Unit) {
         }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
+        }
+        if (conflictoFirma) {
+            Spacer(Modifier.padding(vertical = 8.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "No se puede actualizar así",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        "La app que tienes instalada se firmó con una llave distinta " +
+                            "(eso pasó en las versiones anteriores a la 1.8). Android no " +
+                            "permite actualizar entre firmas diferentes: por eso aparece " +
+                            "el error \"conflicto con un paquete\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        "Solución: desinstala la versión anterior de PrecioCuba e instala " +
+                            "esta APK de nuevo. Tus reportes locales se borrarán; si guardas " +
+                            "tus precios en la nube, seguirán ahí.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Button(
+                        onClick = {
+                            conflictoFirma = false
+                            archivoListo?.let { abrirInstalador(it) }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    ) {
+                        Text("Abrir instalador de todos modos")
+                    }
+                    TextButton(onClick = { conflictoFirma = false }) {
+                        Text("Cancelar")
+                    }
+                }
+            }
         }
         Spacer(Modifier.padding(vertical = 12.dp))
         if (error != null) {

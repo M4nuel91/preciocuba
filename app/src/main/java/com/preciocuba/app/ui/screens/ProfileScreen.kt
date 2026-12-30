@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.preciocuba.app.data.PrecioRepository
 import com.preciocuba.app.data.ProductosCatalogo
-import com.preciocuba.app.data.UbicacionesCuba
 import com.preciocuba.app.data.Sincronizador
 import com.preciocuba.app.data.SupabaseNube
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,7 @@ import androidx.core.content.ContextCompat
 import com.preciocuba.app.ui.components.HeaderMarca
 import com.preciocuba.app.ui.components.MenuFila
 import com.preciocuba.app.ui.components.PaywallDialog
-import com.preciocuba.app.ui.components.SelectField
+import com.preciocuba.app.ui.components.SelectorUbicacion
 
 /** Perfil local (sin registro obligatorio) con funciones Premium simuladas. */
 @Composable
@@ -74,7 +73,6 @@ fun PerfilScreen(
 ) {
     val context = LocalContext.current
     var municipio by remember { mutableStateOf(repo.municipioPreferido) }
-    val todosMunicipios = UbicacionesCuba.provincias.values.flatMap { it.keys }.distinct().sorted()
 
     Column(
         Modifier
@@ -92,13 +90,11 @@ fun PerfilScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.padding(vertical = 8.dp))
-                SelectField(
-                    label = "Mi municipio",
-                    value = municipio,
-                    options = todosMunicipios,
-                    onSelect = {
-                        municipio = it
-                        repo.setMunicipioPreferido(it)
+                SelectorUbicacion(
+                    valor = municipio,
+                    onSelect = { localidad ->
+                        municipio = localidad.nombre
+                        repo.setUbicacionPreferida(localidad)
                     }
                 )
             }
@@ -414,7 +410,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.8 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.9 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

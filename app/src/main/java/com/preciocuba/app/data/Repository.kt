@@ -227,6 +227,31 @@ class PrecioRepository(context: Context) {
         prefs.edit().putString("municipio", municipio).apply()
     }
 
+    /** Ubicacion preferida elegida en el perfil, con coordenadas para el mapa. */
+    var ubicacionLatitud: Double? =
+        prefs.getString("ubicacion_lat", null)?.toDoubleOrNull()
+        private set
+
+    var ubicacionLongitud: Double? =
+        prefs.getString("ubicacion_lng", null)?.toDoubleOrNull()
+        private set
+
+    var provinciaPreferida: String? = prefs.getString("provincia", null)
+        private set
+
+    fun setUbicacionPreferida(localidad: Localidad) {
+        municipioPreferido = localidad.nombre
+        provinciaPreferida = localidad.provincia
+        ubicacionLatitud = localidad.lat
+        ubicacionLongitud = localidad.lng
+        prefs.edit()
+            .putString("municipio", localidad.nombre)
+            .putString("provincia", localidad.provincia)
+            .putString("ubicacion_lat", localidad.lat.toString())
+            .putString("ubicacion_lng", localidad.lng.toString())
+            .apply()
+    }
+
     fun setModoOscuro(modo: String) {
         modoOscuro = modo
         prefs.edit().putString("modo_oscuro", modo).apply()

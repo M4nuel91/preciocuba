@@ -161,7 +161,11 @@ fun MapScreen(
     }
 
     val puntosBase = repo.puntosVisibles(productoFiltro)
-    val referenciaEfectiva = referencia ?: centroMapa
+    val referenciaEfectiva = referencia
+        ?: repo.ubicacionLatitud?.let { lat ->
+            repo.ubicacionLongitud?.let { lng -> GeoPoint(lat, lng) }
+        }
+        ?: centroMapa
     val puntosFiltrados = puntosBase.filter { p ->
         val okPrecio = precioMax == null || p.precio <= precioMax!!
         val okDistancia = if (distanciaMax == null) true else
