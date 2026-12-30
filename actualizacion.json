@@ -1,0 +1,6 @@
+{
+  "versionName": "1.10",
+  "versionCode": 11,
+  "apkUrl": "https://raw.githubusercontent.com/M4nuel91/preciocuba/refs/heads/vibe/preciocuba-8ec6f9/apk/PrecioCuba-1.10.apk",
+  "notas": "Arreglado el congelamiento: la busqueda de ubicaciones va en segundo plano y el GPS ya no redibuja todo el mapa\nAhora hay indicadores de carga bonitos al sincronizar, buscar, calcular ruta y descargar\nCada producto tiene su propio color e icono en el mapa y en los filtros\nAl seleccionar un producto el mapa muestra sus puntos incluso con el GPS activo"
+}
