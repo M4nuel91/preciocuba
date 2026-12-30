@@ -2,7 +2,7 @@
 
 Aplicación Android (MVP) para **reportar y consultar precios de productos alimentarios básicos en Cuba**, con **mapa interactivo de OpenStreetMap** y funcionamiento **100 % offline**.
 
-**APK ya compilada y firmada (1.5 MB)**: está en `apk/PrecioCuba-1.7.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
+**APK ya compilada y firmada (1.8 MB)**: está en `apk/PrecioCuba-1.8.apk` (descárgala desde GitHub en la rama `vibe/preciocuba-8ec6f9` o desde el PR #1). También puedes compilarla desde el código (ver abajo).
 
 ## Stack elegido y justificación
 
@@ -12,6 +12,14 @@ Aplicación Android (MVP) para **reportar y consultar precios de productos alime
 - **Tipografía display DM Serif Display** para títulos + fuente del sistema para el cuerpo (legible y ligera).
 - **Navegación manual por estado** y **gráfico de líneas con Canvas**: menos dependencias, build más rápido y APK más pequeña.
 - **Clustering propio del mapa**: agrupación por celdas geográficas según el zoom, sin librerías extra.
+
+## Novedades v1.8
+- Interfaz más clara: adiós a los bloques verdes sólidos; ahora el encabezado, el splash y la tarjeta del precio más barato usan **degradados suaves** que se adaptan al modo claro y oscuro. Logo con insignia circular verde.
+- **El mapa muestra los puntos del producto seleccionado**: al elegir un producto (por ejemplo "Frijoles") el mapa hace zoom al área de sus puntos en vez de quedarse en tu ubicación.
+- **Seguimiento en vivo**: al pulsar el botón GPS, tu punto Y el mapa se mueven contigo como en Google Maps; si mover el mapa manualmente, el seguimiento se detiene y el botón se pone ámbar mientras está activo.
+- **Icono de la app nuevo**: un pin de mapa ámbar con barras de precio.
+- **Actualizaciones**: la app busca versín nuevas en GitHub al abrirla y al cambiar de sección, y en Configuración → Actualizaciones puedes pulsar "Buscar actualizaciones ahora".
+- En Acerca de debe figurar "1.8" (versionCode 9).
 
 ## Novedades v1.7
 
@@ -236,14 +244,14 @@ o firma el APK resultante con `apksigner`. En **Android Studio** puedes abrir la
 ## Cómo obtener la APK ya compilada
 
 1. Abre el **PR #1** o la rama `vibe/preciocuba-8ec6f9` del repositorio en GitHub.
-2. Entra al archivo **`apk/PrecioCuba-1.7.apk`** y pulsa el botón **Download** de GitHub.
+2. Entra al archivo **`apk/PrecioCuba-1.8.apk`** y pulsa el botón **Download** de GitHub.
 3. Transfiérelo a tu teléfono y ábrelo para instalar (activa "orígenes desconocidos" si Android lo solicita).
 
 > La APK incluida está firmada con un **keystore de demostración**. Para publicar en Play Store genera tu propio keystore y recompila.
 
 ## Lista de verificación
 
-- [x] APK **< 5 MB** (1.6 MB, release minificada y firmada, v1.7)
+- [x] APK **< 5 MB** (1.8 MB, release minificada y firmada, v1.8)
 - [x] **Offline funcional** (caché local + datos semilla; teselas ya vistas quedan cacheadas)
 - [x] **Mapa con clustering** y marcador más barato en verde con precio visible
 - [x] **4 pantallas principales**: Mapa, Buscar, Reportar, Perfil

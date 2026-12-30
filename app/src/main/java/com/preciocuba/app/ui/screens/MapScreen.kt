@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.location.Location
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,10 +45,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.preciocuba.app.R
 import com.preciocuba.app.data.ActualizacionInfo
 import com.preciocuba.app.data.Frescura
@@ -65,6 +77,7 @@ import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -95,6 +108,8 @@ fun MapScreen(
     var precioMax by remember { mutableStateOf<Double?>(null) }
     var mostrarFiltros by remember { mutableStateOf(false) }
     var miUbicacion by remember { mutableStateOf<GeoPoint?>(null) }
+    var siguiendo by remember { mutableStateOf<Boolean>(false) }
+    val scrollFlag = remember { arrayOfNulls<Boolean>(1) }
     var zoom by remember { mutableFloatStateOf(15f) }
     var centroMapa by remember { mutableStateOf(GeoPoint(23.1136, -82.3666)) }
     var referencia by remember { mutableStateOf<GeoPoint?>(null) }
@@ -104,6 +119,45 @@ fun MapScreen(
 
     LaunchedEffect(centroSolicitado) {
         centroSolicitado?.let { centroMapa = it }
+    }
+
+    // Seguimiento en vivo: mientras "siguiendo" esta activo, tu punto y el mapa
+    // se mueven contigo, como en los mapas actuales. Se detiene al mover el mapa.
+    DisposableEffect(siguiendo) {
+        var client: FusedLocationProviderClient? = null
+        var callback: LocationCallback? = null
+        val permiso = ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        if (siguiendo && permiso == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val fused = LocationServices.getFusedLocationProviderClient(context)
+            client = fused
+            val cb = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    result.locations.lastOrNull()?.let { loc ->
+                        val geo = GeoPoint(loc.latitude, loc.longitude)
+                        miUbicacion = geo
+                        referencia = geo
+                        scrollFlag[0] = true
+                        centroMapa = geo
+                    }
+                }
+            }
+            callback = cb
+            val request = LocationRequest.Builder(
+                Priority.PRIORITY_BALANCED_POWER_ACCURACY, 5000L
+            ).setMinUpdateIntervalMillis(2000L).build()
+            try {
+                fused.requestLocationUpdates(request, cb, Looper.getMainLooper())
+            } catch (e: Exception) {
+            }
+        }
+        onDispose {
+            try {
+                callback?.let { client?.removeLocationUpdates(it) }
+            } catch (e: Exception) {
+            }
+        }
     }
 
     val puntosBase = repo.puntosVisibles(productoFiltro)
@@ -121,15 +175,6 @@ fun MapScreen(
     val masBarato = if (productoFiltro != null) puntosFiltrados.minByOrNull { it.precio } else null
     val masCercano = puntosFiltrados.minByOrNull {
         distanciaEnMetros(referenciaEfectiva, GeoPoint(it.latitud, it.longitud))
-    }
-
-    // Al filtrar por producto, centra el mapa en ti (si ya te ubicaste) o en
-    // el punto mas barato de ese producto, para ver los precios cercanos.
-    LaunchedEffect(productoFiltro) {
-        if (productoFiltro != null) {
-            val destino = miUbicacion ?: masBarato?.let { GeoPoint(it.latitud, it.longitud) }
-            if (destino != null) centroMapa = destino
-        }
     }
 
     // Clustering segun el zoom: celdas geograficas mas grandes al alejar.
@@ -215,26 +260,38 @@ fun MapScreen(
             )
             Card(
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
+                Box(
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        )
+                    )
+                ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
                         if (masBarato != null) "El más barato de ${repo.productoPorId(masBarato.productoId).nombre} cerca de ti"
                         else "Punto de precio más cercano",
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         "${repo.productoPorId(destacado.productoId).nombre}: " +
                             "${formatoPrecio(destacado.precio)} CUP / ${destacado.unidad}",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         "${destacado.nombrePunto} · a ${distancia.toInt()} m · " +
                             horaRelativa(destacado.timestamp),
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
                 }
             }
         }
@@ -257,7 +314,11 @@ fun MapScreen(
                             controller.setZoom(15.0)
                             controller.setCenter(centroMapa)
                             addMapListener(object : MapListener {
-                                override fun onScroll(event: ScrollEvent): Boolean = false
+                                override fun onScroll(event: ScrollEvent): Boolean {
+                                    if (scrollFlag[0] == true) scrollFlag[0] = false
+                                    else siguiendo = false
+                                    return false
+                                }
                                 override fun onZoom(event: ZoomEvent): Boolean {
                                     zoom = this@apply.zoomLevelDouble.toFloat()
                                     return false
@@ -272,6 +333,7 @@ fun MapScreen(
                     },
                     update = { map ->
                         if (centroAplicado != centroMapa) {
+                            scrollFlag[0] = true
                             map.controller.setCenter(centroMapa)
                             centroAplicado = centroMapa
                         }
@@ -340,6 +402,28 @@ fun MapScreen(
                             }
                             keyHolder[0] = markersKey
                             map.invalidate()
+                            // Al filtrar por producto, muestra TODAS sus puntos:
+                            // zoom al area de esos puntos en vez de quedarse en ti.
+                            if (productoFiltro != null && puntosFiltrados.isNotEmpty()) {
+                                try {
+                                    scrollFlag[0] = true
+                                    if (puntosFiltrados.size == 1) {
+                                        val p = puntosFiltrados.first()
+                                        map.controller.setZoom(16.0)
+                                        map.controller.setCenter(GeoPoint(p.latitud, p.longitud))
+                                    } else {
+                                        map.zoomToBoundingBox(
+                                            BoundingBox.fromGeoPoints(
+                                                puntosFiltrados.map {
+                                                    GeoPoint(it.latitud, it.longitud)
+                                                }
+                                            ),
+                                            true, 120
+                                        )
+                                    }
+                                } catch (e: Exception) {
+                                }
+                            }
                         }
                     }
                 )
@@ -358,11 +442,14 @@ fun MapScreen(
                 }
                 BotonMiUbicacion(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    activo = siguiendo,
                     onUbicacion = { lat, lng ->
                         val geo = GeoPoint(lat, lng)
                         miUbicacion = geo
                         referencia = geo
+                        scrollFlag[0] = true
                         centroMapa = geo
+                        siguiendo = true
                     }
                 )
             }

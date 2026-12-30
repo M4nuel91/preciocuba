@@ -221,6 +221,7 @@ fun ConfigScreen(
     repo: PrecioRepository,
     modoOscuro: MutableState<String>,
     onBack: () -> Unit,
+    onRevisarActualizacion: () -> Unit,
     onBorrarCache: () -> Unit
 ) {
     Column(
@@ -380,6 +381,19 @@ fun ConfigScreen(
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("Actualizaciones", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "La app busca versiones nuevas en GitHub al abrirla y al cambiar de sección. También puedes buscarlas manualmente.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = onRevisarActualizacion,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) {
+            Text("Buscar actualizaciones ahora")
+        }
     }
 }
 
@@ -400,7 +414,7 @@ fun AcercaScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.padding(vertical = 8.dp))
         Text("PrecioCuba", style = MaterialTheme.typography.headlineMedium)
-        Text("Versión 1.7 (MVP)", style = MaterialTheme.typography.bodyMedium)
+        Text("Versión 1.8 (MVP)", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.padding(vertical = 8.dp))
         Text(
             "Aplicación para reportar y consultar precios de productos alimentarios " +

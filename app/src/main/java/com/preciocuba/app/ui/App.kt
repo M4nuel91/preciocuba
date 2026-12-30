@@ -29,6 +29,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +54,7 @@ import com.preciocuba.app.ui.screens.ReportScreen
 import com.preciocuba.app.ui.screens.SearchScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /** Secciones de la barra inferior. */
 enum class Tab(val titulo: String, val icono: ImageVector) {
@@ -76,8 +78,9 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
     var mapaCentro by remember { mutableStateOf<GeoPoint?>(null) }
     var destacarPuntoId by remember { mutableStateOf<String?>(null) }
 
-    // Detecta automaticamente si hay una version nueva publicada en GitHub.
-    LaunchedEffect(Unit) {
+    // Detecta automaticamente si hay una version nueva publicada en GitHub
+    // (al abrir la app y al cambiar de seccion).
+    LaunchedEffect(tab) {
         val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
         if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
             actualizacion = info
@@ -105,6 +108,20 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
             rutaPunto != null -> rutaPunto = null
             puntoDetalle != null -> puntoDetalle = null
             else -> pantalla = null
+        }
+    }
+
+    val scope = rememberCoroutineScope()
+
+    fun revisarActualizacion() {
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { Actualizador.consultarManifest() }
+            if (info != null && info.versionCode > BuildConfig.VERSION_CODE) {
+                actualizacion = info
+                toast("Nueva versión ${info.versionName} disponible")
+            } else {
+                toast("Ya tienes la última versión")
+            }
         }
     }
 
@@ -143,6 +160,7 @@ fun PrecioCubaApp(repo: PrecioRepository, modoOscuro: MutableState<String>) {
                         repo = repo,
                         modoOscuro = modoOscuro,
                         onBack = { pantalla = null },
+                        onRevisarActualizacion = ::revisarActualizacion,
                         onBorrarCache = {
                             repo.borrarCache()
                             toast("Caché restaurada con datos semilla")

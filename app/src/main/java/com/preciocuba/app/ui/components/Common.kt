@@ -122,33 +122,46 @@ fun HeaderMarca(titulo: String, subtitulo: String? = null, modifier: Modifier = 
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B5E20), Color(0xFF2E7D32))))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp),
-                tint = Color.Unspecified
-            )
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = Color.Unspecified
+                )
+            }
             Spacer(Modifier.width(10.dp))
             Text(
                 "PrecioCuba",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White
+                color = MaterialTheme.colorScheme.primary
             )
         }
         Text(
             titulo,
             style = MaterialTheme.typography.titleMedium,
-            color = Color(0xFFFFECB3)
+            color = MaterialTheme.colorScheme.onPrimaryContainer
         )
         if (subtitulo != null) {
             Text(
                 subtitulo,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFC8E6C9)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -311,7 +324,11 @@ fun PaywallDialog(onDismiss: () -> Unit, onActivar: () -> Unit) {
  * la ultima ubicacion conocida; si no existe, pide una actualizacion unica.
  */
 @Composable
-fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier = Modifier) {
+fun BotonMiUbicacion(
+    onUbicacion: (Double, Double) -> Unit,
+    modifier: Modifier = Modifier,
+    activo: Boolean = false
+) {
     val context = LocalContext.current
     fun buscar() {
         obtenerUltimaUbicacion(context) { geo ->
@@ -339,8 +356,10 @@ fun BotonMiUbicacion(onUbicacion: (Double, Double) -> Unit, modifier: Modifier =
             else launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         },
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        containerColor = if (activo) MaterialTheme.colorScheme.secondary
+        else MaterialTheme.colorScheme.primaryContainer,
+        contentColor = if (activo) MaterialTheme.colorScheme.onSecondary
+        else MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Icon(Icons.Filled.LocationOn, contentDescription = "Usar mi ubicación actual")
     }

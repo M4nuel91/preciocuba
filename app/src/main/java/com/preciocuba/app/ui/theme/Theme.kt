@@ -18,16 +18,16 @@ import com.preciocuba.app.R
 val VerdeProfundo = Color(0xFF1B5E20)
 val AmarilloAmbar = Color(0xFFFFB300)
 val Crema = Color(0xFFFAF7F2)
-val FondoOscuro = Color(0xFF101410)
+val FondoOscuro = Color(0xFF121212)
 
 private val LightColors = lightColorScheme(
     primary = VerdeProfundo,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFC8E6C9),
+    primaryContainer = Color(0xFFE8F5E9),
     onPrimaryContainer = Color(0xFF0D3B10),
     secondary = AmarilloAmbar,
     onSecondary = Color(0xFF3D2C00),
-    secondaryContainer = Color(0xFFFFECB3),
+    secondaryContainer = Color(0xFFFFF3D6),
     onSecondaryContainer = Color(0xFF4A3400),
     background = Crema,
     onBackground = Color(0xFF1C1C1C),
@@ -42,17 +42,17 @@ private val DarkColors = darkColorScheme(
     // Se conservan los acentos de identidad: verde y ambar.
     primary = Color(0xFF81C784),
     onPrimary = Color(0xFF0D3B10),
-    primaryContainer = Color(0xFF1B5E20),
+    primaryContainer = Color(0xFF24402A),
     onPrimaryContainer = Color(0xFFC8E6C9),
     secondary = AmarilloAmbar,
     onSecondary = Color(0xFF3D2C00),
-    secondaryContainer = Color(0xFF4A3400),
+    secondaryContainer = Color(0xFF3D2C00),
     onSecondaryContainer = Color(0xFFFFECB3),
     background = FondoOscuro,
     onBackground = Color(0xFFE6E6E6),
-    surface = Color(0xFF1C1F1C),
+    surface = Color(0xFF1E1E1E),
     onSurface = Color(0xFFE6E6E6),
-    surfaceVariant = Color(0xFF2A2E2A),
+    surfaceVariant = Color(0xFF2A2A2A),
     onSurfaceVariant = Color(0xFFCAC4BF),
     outline = Color(0xFF938F89)
 )

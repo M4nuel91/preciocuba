@@ -4,15 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Tarjeta de precio blanca con moneda ambar y barras verdes.
-         Solo fills: se renderiza igual en todos los dispositivos. -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M32,30 h44 a8,8 0 0 1 8,8 v32 a8,8 0 0 1 -8,8 h-44 a8,8 0 0 1 -8,-8 v-32 a8,8 0 0 1 8,-8 z" />
+    <!-- Pin de mapa ambar con circulo blanco y barras de precio verdes:
+         representa "mapa de precios". Solo fills. -->
     <path
         android:fillColor="#FFFFB300"
-        android:pathData="M54,36 a10,10 0 1,0 0.1,0 z" />
+        android:pathData="M54,18 C40,18 30,28 30,42 c0,18 24,46 24,46 s24,-28 24,-46 c0,-14 -10,-24 -24,-24 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,44m-13,0a13,13 0 1,0 26,0a13,13 0 1,0 -26,0" />
     <path
         android:fillColor="#FF1B5E20"
-        android:pathData="M38,64 h6 v8 h-6 z M50,58 h6 v14 h-6 z M62,52 h6 v20 h-6 z" />
+        android:pathData="M45,50 h5 v-8 h-5 z M52,50 h5 v-14 h-5 z M59,50 h5 v-20 h-5 z" />
 </vector>
